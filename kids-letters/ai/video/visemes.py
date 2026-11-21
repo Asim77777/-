@@ -27,11 +27,11 @@ OUT = os.path.join(HERE, 'out', 'visemes')
 # read off the hero images.
 FACES = {
     # the user's own picture of the two kids (source/user_characters.png), taken to 4K by sources.py
-    'noam': dict(image='user_noam_4k.png', crop=(595, 208), mouth=(519, 638), mouth_w=165,
-                 eyes=[(381, 425), (643, 425)], eye_w=100,
+    'noam': dict(image='user_noam_4k.png', crop=(595, 208), mouth=(520, 634), mouth_w=185,
+                 eyes=[(408, 429), (645, 426)], eye_w=96,
                  who='close-up face of a cheerful 4 year old boy with curly brown hair'),
-    'tamar': dict(image='user_tamar_4k.png', crop=(710, 188), mouth=(515, 645), mouth_w=165,
-                  eyes=[(394, 422), (629, 422)], eye_w=100,
+    'tamar': dict(image='user_tamar_4k.png', crop=(710, 188), mouth=(512, 650), mouth_w=152,
+                  eyes=[(384, 435), (624, 429)], eye_w=96,
                   who='close-up face of a cheerful 5 year old girl with light brown skin and curly pigtails'),
 }
 # shape -> (prompt, strength, extra negative). The blink and the round O need full strength and an
