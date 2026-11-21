@@ -136,9 +136,14 @@ def render_shot(name):
         from pair import compose
         base = np.asarray(compose(plate, heroes, masks, lays), np.float32)
         # camera: both faces in the upper part of the frame
-        faces_y = [ (kids[w].y0 + 520) * lays[w]['scale'] + lays[w]['dy'] for w in kids]
-        top = min(faces_y) - 520
-        shot['cam'] = ((80, top - 60, 2000), (230, top + 60, 1700))
+        faces_y = [(kids[w].y0 + 430) * lays[w]['scale'] + lays[w]['dy'] for w in kids]   # eye level
+        fy = float(np.mean(faces_y))
+
+        def rect(width, eye_frac):
+            h = width * 16 / 9
+            top = min(max(fy - eye_frac * h, 0), 3840 - h)     # stay inside the plate
+            return ((2160 - width) / 2, top, width)
+        shot['cam'] = (rect(1850, 0.32), rect(1400, 0.3))
     else:
         hero = json.load(open(os.path.join(V, 'faces.json')))[shot['kids'][0]]['image']
         base = np.asarray(Image.open(os.path.join(AI, 'out', 'final', hero)).convert('RGB'), np.float32)

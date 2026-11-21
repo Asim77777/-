@@ -31,7 +31,7 @@ FACES = {
                  eyes=[(408, 429), (645, 426)], eye_w=96,
                  who='close-up face of a cheerful 4 year old boy with curly brown hair'),
     'tamar': dict(image='user_tamar_4k.png', crop=(710, 188), mouth=(512, 650), mouth_w=152,
-                  eyes=[(384, 435), (624, 429)], eye_w=96,
+                  eyes=[(384, 435), (624, 429)], eye_w=96, lash_k=0.5,
                   who='close-up face of a cheerful 5 year old girl with light brown skin and curly pigtails'),
 }
 # shape -> (prompt, strength, extra negative). The blink and the round O need full strength and an
@@ -121,3 +121,38 @@ def main():
 
 if __name__ == '__main__':
     main()
+
+
+def procedural_blink(crop, eyes, eye_w, lash_k=0.32):
+    """Closed eyes without the image model: the skin and lash line above each eye are stretched down
+    over the eye opening, so the lid is the character's own skin and the lashes end up as the closed line.
+    (The inpainting model kept painting open eyes, and changed their color.)"""
+    import cv2
+    src = np.asarray(crop, np.float32)
+    out = src.copy()
+    h, w = src.shape[:2]
+    mask = np.zeros((h, w), np.float32)
+    for cx, cy in eyes:
+        top = cy - 0.68 * eye_w          # between the brow and the lid crease (brows stay put)
+        lash = cy - lash_k * eye_w       # upper lash line of the open eye (per character)
+        close = cy + 0.30 * eye_w        # closed lid line at the bottom of the eye opening
+        x0, x1 = int(cx - 1.05 * eye_w), int(cx + 1.05 * eye_w)
+        y0, y1 = int(top - 0.15 * eye_w), int(close + 0.4 * eye_w)
+        ys, xs = np.mgrid[y0:y1, x0:x1].astype(np.float32)
+        # rows from top..close sample top..lash (stretch the lid down); below the line keep the original
+        sy = np.where(ys <= close, top + (ys - top) * (lash - top) / (close - top), ys)
+        out[y0:y1, x0:x1] = cv2.remap(src, xs, sy, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
+        cv2.ellipse(mask, (int(cx), int((top + close) / 2 + 0.12 * eye_w)), (int(0.74 * eye_w), int((close - top) / 2 + 0.06 * eye_w)),
+                    0, 0, 360, 1.0, -1)
+    mask = cv2.GaussianBlur(mask, (0, 0), eye_w * 0.12)[..., None]
+    res = src * (1 - mask) + out * mask
+    return Image.fromarray(np.clip(res, 0, 255).astype(np.uint8)), Image.fromarray((mask[..., 0] * 255).astype(np.uint8))
+
+
+def write_blinks():
+    for who, f in FACES.items():
+        crop = Image.open(os.path.join(OUT, f'{who}_base.png')).convert('RGB')
+        img, m = procedural_blink(crop, f['eyes'], f['eye_w'], f.get('lash_k', 0.32))
+        img.save(os.path.join(OUT, f'{who}_blink.png'))
+        m.save(os.path.join(OUT, f'{who}_eyes_mask.png'))
+        print('blink written for', who)
