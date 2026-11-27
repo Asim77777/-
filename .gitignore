@@ -1,0 +1,21 @@
+# build-app script output
+.shots/
+.impeccable/
+
+# secrets — never commit
+.env
+.env.*
+!.env.example
+
+# dependencies & build output
+node_modules/
+dist/
+build/
+.next/
+.astro/
+.svelte-kit/
+
+# os / editor
+.DS_Store
+Thumbs.db
+*.swp
