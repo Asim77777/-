@@ -166,7 +166,36 @@ node -e "require.resolve('playwright')"
 Inside Claude Code, `/skill` lists everything that is actually loaded. A skill on
 disk that is not in that list usually needs a restart.
 
-## 5. Using it
+## 5. Cloud sessions (claude.ai/code)
+
+A cloud container is wiped when the session ends, so anything installed into
+`~/.claude/skills` there is gone next time. Installing by hand each session is not
+the answer — the environment's **setup script** is.
+
+The setup script runs as root each time a container is built fresh, after the
+repositories are cloned and before Claude starts, for **every** session on that
+environment. Putting these installs there makes the skills global and durable across
+all projects.
+
+The script this repo was set up with is in `.claude/env-setup.sh`. It:
+
+- installs `build-app` from the repo checkout when present, otherwise clones this
+  public repo — so it works in sessions on other repositories too
+- installs frontend-design, emilkowalski's set, taste-skill, find-skills,
+  task-observer and ui-ux-pro-max with the `npx` commands from section 2
+- installs impeccable by the manual clone, because its own installer's host is
+  blocked on this network
+- installs superpowers through `obra/superpowers-marketplace`
+- skips any step whose skill is already there, and always exits 0 so a failed
+  download can never stop a session from starting
+
+Measured in this container: **23 seconds** for a completely clean install, 8
+milliseconds when everything is already present.
+
+To put it on an environment, ask Claude in a cloud session to add it as the
+environment's setup script, or paste it into the environment's settings yourself.
+
+## 6. Using it
 
 Just describe what you want built — `build-app` triggers on its own:
 
