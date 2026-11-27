@@ -104,6 +104,22 @@ if [[ "${MODE_DONE:-0}" != "1" ]]; then
 
     step "task-observer (rebelytics)" \
       npx -y skills add rebelytics/one-skill-to-rule-them-all --skill task-observer -a claude-code -g -y
+
+    # superpowers ships as a plugin, not a skill. The README's
+    # superpowers@claude-plugins-official did not resolve from the built-in
+    # directory when this was tested; adding obra's marketplace first works.
+    if command -v claude >/dev/null 2>&1; then
+      say "superpowers (brainstorm -> plan -> TDD -> review gates)"
+      note "claude plugin marketplace add obra/superpowers-marketplace"
+      if claude plugin marketplace add obra/superpowers-marketplace >/dev/null 2>&1 \
+         && claude plugin install superpowers@superpowers-marketplace 2>&1 | tail -2; then
+        OK+=("superpowers")
+      else
+        FAILED+=("superpowers")
+      fi
+    else
+      note "superpowers: no 'claude' CLI on PATH — install it from inside Claude Code"
+    fi
   fi
 fi
 
@@ -119,11 +135,13 @@ fi
 
 say "Still to do by hand"
 cat <<'MANUAL'
-  superpowers    inside Claude Code:  /plugin install superpowers@claude-plugins-official
-                 (overlaps build-app phase 1 by design — see references/11-companions.md)
   impeccable     inside Claude Code, once per project:  /impeccable init
                  accept the design hook when offered
   claude-mem     npx claude-mem install    — needs a real machine, not a cloud container
+
+  Note: superpowers fires its own `brainstorming` before any build, which
+  overlaps build-app's phase 1. build-app is written to hand it the brief
+  instead of interviewing you twice — see references/11-companions.md.
 
   Then restart Claude Code and run /skill to confirm what loaded.
 MANUAL

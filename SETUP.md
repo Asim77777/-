@@ -95,9 +95,16 @@ npx -y skills add vercel-labs/skills --skill find-skills -a claude-code -g -y
 # task-observer — turns session corrections into staged skill updates
 npx -y skills add rebelytics/one-skill-to-rule-them-all --skill task-observer -a claude-code -g -y
 
-# superpowers — brainstorm -> plan -> TDD -> review gates, inside Claude Code:
-#   /plugin install superpowers@claude-plugins-official
+# superpowers — brainstorm -> plan -> TDD -> review gates
+claude plugin marketplace add obra/superpowers-marketplace
+claude plugin install superpowers@superpowers-marketplace
 ```
+
+> `superpowers@claude-plugins-official` is the route the project's README gives,
+> but it did not resolve from the built-in directory here — adding
+> `obra/superpowers-marketplace` first is what worked. Inside Claude Code the
+> equivalents are `/plugin marketplace add obra/superpowers-marketplace` then
+> `/plugin install superpowers@superpowers-marketplace`.
 
 > **superpowers overlaps phase 1 of `build-app`.** It fires `brainstorming`
 > automatically before any build. `build-app` is written to hand it the brief rather
