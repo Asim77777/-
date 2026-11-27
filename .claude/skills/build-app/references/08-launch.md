@@ -148,7 +148,7 @@ Analytics:   … (login: owner's account)
 <the exact steps — which file or which CMS screen, and how it goes live>
 
 ## What still needs you
-- [NEEDS: real team photo] — currently a licensed stand-in, see assets/credits.md
+- [NEEDS: real team photo] — currently a licensed stand-in, see CREDITS.md
 - [NEEDS: year founded] — the About text avoids the claim for now
 
 ## Yearly cost
@@ -170,8 +170,9 @@ Domain …, hosting …, form service …, fonts …
 ### Credits and licences
 
 If any stand-in photo, icon set or font is in the build, record the source and
-licence in `assets/credits.md`, and list every stand-in in the handoff's "still needs
-you" so it cannot ship permanently by accident.
+licence in a `CREDITS.md` at the **project** root (not in this skill's folder), and
+list every stand-in in the handoff's "still needs you" so it cannot ship permanently
+by accident.
 
 ## Gate
 
