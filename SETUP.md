@@ -192,8 +192,27 @@ The script this repo was set up with is in `.claude/env-setup.sh`. It:
 Measured in this container: **23 seconds** for a completely clean install, 8
 milliseconds when everything is already present.
 
-To put it on an environment, ask Claude in a cloud session to add it as the
-environment's setup script, or paste it into the environment's settings yourself.
+Two ways to use it:
+
+**On the environment** — paste it into the environment's setup script in settings,
+or ask Claude in a cloud session to add it there. Then every new session starts with
+the skills already installed and you never think about it again.
+
+**By hand, per session** — one command, 23 seconds. In a session that has this repo:
+
+```bash
+bash .claude/env-setup.sh
+```
+
+In a session on any other repository, fetch it first and read it before running it:
+
+```bash
+curl -fsSL -o /tmp/env-setup.sh \
+  https://raw.githubusercontent.com/Asim77777/-/ccr-f8be175f-wzuviw/.claude/env-setup.sh
+bash /tmp/env-setup.sh
+```
+
+Either way, restart or reload Claude Code afterwards so it picks the new skills up.
 
 ## 6. Using it
 
