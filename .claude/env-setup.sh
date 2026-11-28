@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install build-app and its companion design skills into the global skills
+# Install the companion design skills into the global skills
 # directory, so every project in every session can use them.
 # Idempotent: each step is skipped when the skill is already present.
 export DO_NOT_TRACK=1
@@ -7,22 +7,6 @@ export CI=1
 S="$HOME/.claude/skills"
 mkdir -p "$S"
 ok() { echo "[skills] $*"; }
-
-# build-app: prefer the repo checkout, else clone the public repo.
-if [ ! -d "$S/build-app" ]; then
-  if [ -d ./-/.claude/skills/build-app ]; then
-    cp -r ./-/.claude/skills/build-app "$S/" && ok "build-app (checkout)"
-  else
-    T=$(mktemp -d)
-    for R in ccr-f8be175f-wzuviw main; do
-      [ -d "$S/build-app" ] && break
-      git clone --depth 1 -b "$R" -q https://github.com/Asim77777/-.git "$T/r" 2>/dev/null || continue
-      [ -d "$T/r/.claude/skills/build-app" ] && cp -r "$T/r/.claude/skills/build-app" "$S/" && ok "build-app ($R)"
-      rm -rf "$T/r"
-    done
-    rm -rf "$T"
-  fi
-fi
 
 # frontend-design - Anthropic's aesthetic-direction skill
 if [ ! -d "$S/frontend-design" ]; then
