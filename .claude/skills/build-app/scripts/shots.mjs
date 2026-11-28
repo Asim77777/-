@@ -161,35 +161,59 @@ const consoleErrors = [];
 const failedRequests = [];
 const report = { url, viewports: {} };
 
+/**
+ * One fresh page per viewport.
+ *
+ * Reusing a page and only calling setViewportSize is much faster and gives
+ * wrong answers: on a page with `position: sticky` and `100vh` elements the
+ * layout had not settled when the screenshot was taken, so a 320px capture
+ * came out 390px wide and a 7,000px page captured as 217,000px tall. The
+ * measurements and the image disagreed by a whole viewport. A fresh page
+ * costs a few seconds and is correct.
+ */
 async function capture(label, forceDir) {
-  const ctx = await browser.newContext({ deviceScaleFactor: scale });
-  const page = await ctx.newPage();
-
-  page.on('console', (m) => {
-    if (m.type() === 'error') consoleErrors.push(`[${label}] ${m.text().slice(0, 200)}`);
-  });
-  page.on('pageerror', (e) => consoleErrors.push(`[${label}] ${String(e).slice(0, 200)}`));
-  page.on('requestfailed', (r) =>
-    failedRequests.push(`[${label}] ${r.url().slice(0, 120)} — ${r.failure()?.errorText}`));
-
   for (const vp of VIEWPORTS) {
-    await page.setViewportSize({ width: vp.width, height: vp.height });
-    if (page.url() === 'about:blank') {
-      await page.goto(url, { waitUntil: 'networkidle', timeout: 45000 });
-    }
+    const ctx = await browser.newContext({
+      viewport: { width: vp.width, height: vp.height },
+      deviceScaleFactor: scale,
+    });
+    const page = await ctx.newPage();
+    const tag = `${label}-${vp.name}`;
+
+    page.on('console', (m) => {
+      if (m.type() === 'error') consoleErrors.push(`[${tag}] ${m.text().slice(0, 200)}`);
+    });
+    page.on('pageerror', (e) => consoleErrors.push(`[${tag}] ${String(e).slice(0, 200)}`));
+    page.on('requestfailed', (r) =>
+      failedRequests.push(`[${tag}] ${r.url().slice(0, 120)} — ${r.failure()?.errorText}`));
+
+    await page.goto(url, { waitUntil: 'networkidle', timeout: 45000 });
     if (forceDir) {
       await page.evaluate((d) => document.documentElement.setAttribute('dir', d), forceDir);
     }
     await page.waitForTimeout(settle);
 
-    const file = join(outDir, `${label}-${vp.name}.png`);
-    await page.screenshot({ path: file, fullPage: true });
+    // Wait for the document height to stop moving, then capture from the top.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    let last = -1;
+    for (let i = 0; i < 12; i++) {
+      const h = await page.evaluate(() => document.documentElement.scrollHeight);
+      if (h === last) break;
+      last = h;
+      await page.waitForTimeout(120);
+    }
+
+    const file = join(outDir, `${tag}.png`);
+    // A fullPage shot of a very tall page is unreadable and can exceed the
+    // encoder; past ~12k px capture the viewport and say so.
+    const tall = last > 12000;
+    await page.screenshot({ path: file, fullPage: !tall });
 
     const a = await page.evaluate(audit);
-    report.viewports[`${label}-${vp.name}`] = { shot: file, ...a };
-  }
+    report.viewports[tag] = { shot: file, docHeight: last, clipped: tall, ...a };
 
-  await ctx.close();
+    await ctx.close();
+  }
 }
 
 try {

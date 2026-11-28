@@ -143,6 +143,43 @@ improvising: `typeset` (type and hierarchy) · `layout` (spacing and rhythm) ·
 (screens and devices) · `optimize` (loading and rendering) · `onboard` (first-run and
 empty states) · `clarify` (unclear copy) · `polish` (the final pass, last).
 
+## Know what your measurement is worth
+
+Two traps that make a performance number lie, both met in practice:
+
+**A headless container usually has no GPU.** Chromium falls back to
+SwiftShader and rasterises WebGL, canvas and heavy compositing on the CPU.
+Anything graphical then measures many times slower than on a real device, and
+optimising against it will cost quality for nothing. Check before you believe
+a number:
+
+```js
+const gl = document.createElement('canvas').getContext('webgl2');
+const i = gl.getExtension('WEBGL_debug_renderer_info');
+gl.getParameter(i ? i.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
+// swiftshader / llvmpipe / "software" => you are not measuring a GPU
+```
+
+If it is software, say so in the report, state which numbers are therefore
+unproven, and name the one check that needs a real device. Do not quietly
+present it as a phone measurement.
+
+**TBT is not INP.** The gate above names INP, which is a response to an
+interaction. Total Blocking Time is a lab proxy and the two can move in
+opposite directions — deferring work to idle once made TBT worse while making
+the page usable far sooner. Measure the thing the gate names: throttle the CPU
+4×, then time a scroll or a tap to the frame that answers it.
+
+```js
+const t = performance.now();
+window.scrollBy(0, 420);
+await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+// median and p95 over a dozen samples; the gate is p95 < 200 ms
+```
+
+And when a frame is already slower than the gate, coalescing calls cannot
+help — find what one frame costs before optimising how often it runs.
+
 ## Reporting
 
 State what you ran, what it found, what you fixed, and **what is still open**. An
