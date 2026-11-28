@@ -49,14 +49,25 @@ function rampColour(m, out) {
 }
 
 /* ---------- load ------------------------------------------------------ */
+/**
+ * The elevations travel as base64 Int16 inside the manifest.
+ *
+ * A 16-bit PNG loses precision through canvas (8 bits per channel, which
+ * would quantise the range into 11 m steps and band the mesh), and a raw
+ * .bin is refused by static hosts that allowlist file types by extension.
+ * base64 in the JSON is exact, costs one request, and is served anywhere.
+ */
 async function loadRelief(base) {
   const man = await (await fetch(`${base}/relief.json`)).json();
-  const buf = await (await fetch(`${base}/${man.data}`)).arrayBuffer();
-  const data = new Int16Array(buf);
+  const bin = atob(man.data);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const data = new Int16Array(bytes.buffer);
   if (data.length !== man.width * man.height) {
-    throw new Error(`relief.bin has ${data.length} values, manifest says ` +
-                    `${man.width * man.height}`);
+    throw new Error(`relief data has ${data.length} values, manifest says `
+      + `${man.width * man.height}`);
   }
+  delete man.data;                    // the grid is in `data`; free the string
   return { man, data };
 }
 

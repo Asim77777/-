@@ -6,6 +6,8 @@ getImageData returns 8 bits per channel, which would quantise a 2,849 m
 range into 11 m steps and band the mesh visibly. A raw Int16 array decodes
 exactly with one fetch and no image pipeline.
 """
+import base64
+import gzip
 import json
 import os
 import struct
@@ -62,11 +64,9 @@ for r in rows:
         n = SEA if v == SEA else max(-32767, min(32767, int(round(v))))
         buf += struct.pack("<h", n)
 
-bp = os.path.join(out_dir, "relief.bin")
-open(bp, "wb").write(bytes(buf))
-
 man = {
-    "data": "relief.bin",
+    "data": base64.b64encode(bytes(buf)).decode("ascii"),
+    "dataEncoding": "base64 of Int16 little-endian, row-major",
     "seaSentinel": SEA,
     "format": "Int16 little-endian, row-major, metres above sea level",
     "width": OW,
@@ -83,11 +83,11 @@ man = {
                       "average down, so this describes shape, not point elevation",
 }
 mp = os.path.join(out_dir, "relief.json")
-json.dump(man, open(mp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+json.dump(man, open(mp, "w", encoding="utf-8"), ensure_ascii=False)
 
 print(f"clamped {sea} source cells below {SEA_FLOOR_CUT} m ({sea/(W*H)*100:.1f}%)")
 print(f"grid {OW} x {OH} = {OW*OH} values; {wet_cells} marked sea "
       f"({wet_cells/(OW*OH)*100:.1f}%), land {lo:.0f} .. {hi:.0f} m")
-print(f"{bp}  {os.path.getsize(bp)/1024:.0f} KB raw")
-import gzip
-print(f"gzipped: {len(gzip.compress(bytes(buf), 9))/1024:.0f} KB")
+print(f"{mp}  {os.path.getsize(mp)/1024:.0f} KB")
+print(f"gzipped over the wire: "
+      f"{len(gzip.compress(open(mp,'rb').read(), 9))/1024:.0f} KB")

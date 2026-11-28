@@ -150,7 +150,7 @@ a{color:inherit;text-decoration-thickness:1px;text-underline-offset:.22em}
 .relief-note{
   position:absolute;inset-block-end:var(--s-2);inset-inline-start:var(--s-2);
   margin:0;font-size:var(--step--1);color:var(--ink);
-  max-inline-size:32ch;line-height:1.45;
+  max-inline-size:min(32ch, calc(100% - var(--s-4)));line-height:1.45;
   background:var(--ground);padding:6px 10px;border-radius:var(--radius-sm);
   transition:background-color var(--dur-mid) linear
 }
@@ -166,7 +166,7 @@ a{color:inherit;text-decoration-thickness:1px;text-underline-offset:.22em}
   margin:0;font-family:var(--font-display);font-weight:500;
   font-size:var(--step-0);color:var(--ink);
   background:var(--ground);padding:6px 10px;border-radius:var(--radius-sm);
-  max-inline-size:26ch;line-height:1.3;
+  max-inline-size:min(26ch, calc(100% - var(--s-4)));line-height:1.3;
   transition:background-color var(--dur-mid) linear,opacity var(--dur-fast)
 }
 .relief-place:empty{opacity:0}
@@ -581,6 +581,14 @@ function update() {
     relief.setProgress(lat);
     const at = relief.bandScreenPos();
     if (at && lastPlace) {
+      // Keep the label inside the canvas. It is centred on the projected
+      // point, so a band near either edge pushed half the label out of the
+      // viewport and added 9px of horizontal scroll at 200% zoom.
+      const cw = placeEl.parentElement.clientWidth;
+      const half = placeEl.offsetWidth / 2 + 8;
+      at.x = Math.min(cw - half, Math.max(half, at.x));
+      at.y = Math.min(placeEl.parentElement.clientHeight - 12,
+                      Math.max(placeEl.offsetHeight + 8, at.y));
       // `translate` (the property) composes with the stylesheet's
       // -50% -140% centring; `transform` would overwrite it.
       placeEl.style.transform =
