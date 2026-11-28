@@ -1,0 +1,17 @@
+{
+  "name": "eretz",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@fontsource/assistant": "^5.0.13",
+    "@fontsource/rubik": "^5.0.19",
+    "three": "^0.160.0"
+  }
+}

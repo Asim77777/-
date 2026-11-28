@@ -19,3 +19,7 @@ build/
 .DS_Store
 Thumbs.db
 *.swp
+
+# build-app project scratch
+eretz/tools/.tiles/
+eretz/tools/.out/

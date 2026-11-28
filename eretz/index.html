@@ -1,0 +1,584 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ארץ ישראל — הארץ נמדדת לגובה</title>
+<meta name="description" content="מ-2,480 מטר על מורדות החרמון ועד 430 מטר מתחת לפני הים: הגאוגרפיה של ארץ ישראל לפי הרום, עם מודל שטח תלת-מימדי מנתוני גובה אמיתיים.">
+<link rel="canonical" href="/eretz/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="ארץ ישראל — הארץ נמדדת לגובה">
+<meta property="og:description" content="מודל שטח תלת-מימדי מנתוני גובה אמיתיים, והגאוגרפיה של הארץ לפי הרום.">
+<meta property="og:locale" content="he_IL">
+<meta property="og:image" content="og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="מודל שטח תלת-מימדי של ארץ ישראל לצד הכותרת „הארץ נמדדת לגובה”">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="og.png">
+<meta name="theme-color" content="#E6EDF1">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+
+<link rel="preload" href="fonts/rubik-hebrew-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/assistant-hebrew-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+
+<style>
+/* ===== fonts: self-hosted, Hebrew + Latin subsets per weight ============
+   The Hebrew subset has no digits, and this page is mostly numbers, so the
+   Latin subset is required or every figure falls back mid-sentence. ===== */
+@font-face{font-family:Rubik;font-style:normal;font-weight:500;font-display:swap;
+  src:url(fonts/rubik-hebrew-500-normal.woff2) format('woff2');
+  unicode-range:U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:Rubik;font-style:normal;font-weight:500;font-display:swap;
+  src:url(fonts/rubik-latin-500-normal.woff2) format('woff2');
+  unicode-range:U+0000-00FF,U+2000-206F,U+2212}
+@font-face{font-family:Rubik;font-style:normal;font-weight:700;font-display:swap;
+  src:url(fonts/rubik-hebrew-700-normal.woff2) format('woff2');
+  unicode-range:U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:Rubik;font-style:normal;font-weight:700;font-display:swap;
+  src:url(fonts/rubik-latin-700-normal.woff2) format('woff2');
+  unicode-range:U+0000-00FF,U+2000-206F,U+2212}
+@font-face{font-family:Assistant;font-style:normal;font-weight:400;font-display:swap;
+  src:url(fonts/assistant-hebrew-400-normal.woff2) format('woff2');
+  unicode-range:U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:Assistant;font-style:normal;font-weight:400;font-display:swap;
+  src:url(fonts/assistant-latin-400-normal.woff2) format('woff2');
+  unicode-range:U+0000-00FF,U+2000-206F,U+2212}
+@font-face{font-family:Assistant;font-style:normal;font-weight:600;font-display:swap;
+  src:url(fonts/assistant-hebrew-600-normal.woff2) format('woff2');
+  unicode-range:U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:Assistant;font-style:normal;font-weight:600;font-display:swap;
+  src:url(fonts/assistant-latin-600-normal.woff2) format('woff2');
+  unicode-range:U+0000-00FF,U+2000-206F,U+2212}
+
+/* ===== tokens — see DESIGN.md ========================================= */
+:root{
+  /* ground and ink are written by JS from the current altitude; these are
+     the >1800 m anchor, so the page is correct before script runs */
+  --ground:#E6EDF1;
+  --ink:#15232B;
+  --ink-muted:#49565C;
+  --rule:rgba(21,35,43,.18);
+  --water:#2F5156;
+  --iron:#7A3123;
+
+  --font-display:Rubik,sans-serif;
+  --font-body:Assistant,sans-serif;
+
+  --step--1:.8rem;  --step-0:1rem;    --step-1:1.25rem;
+  --step-2:1.563rem; --step-3:2.441rem;
+  --step-4:clamp(2.6rem,11vw,6.5rem);
+
+  --s-1:8px; --s-2:16px; --s-3:24px; --s-4:40px; --s-5:64px; --s-6:104px;
+  --radius-sm:3px; --radius-md:8px;
+  --dur-fast:150ms; --dur-mid:250ms;
+  --ease-out:cubic-bezier(0,0,.2,1);
+  --rail-size:72px;
+}
+@media (max-width:620px){ :root{--rail-size:46px} }
+
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+/* A class with `display` beats the UA sheet's [hidden], so the loading
+   overlay stayed on screen for ever once the relief had loaded. */
+[hidden]{display:none!important}
+body{
+  margin:0;
+  background:var(--ground);
+  color:var(--ink);
+  font-family:var(--font-body);
+  font-size:var(--step-0);
+  line-height:1.7;                    /* Hebrew needs more than Latin's 1.5 */
+  transition:background-color var(--dur-mid) linear,color var(--dur-mid) linear;
+  overflow-x:hidden;
+}
+/* Hebrew has no true italic; browsers synthesise a broken slant. */
+em,i{font-style:normal;font-weight:600}
+h1,h2,h3{font-family:var(--font-display);font-weight:700;margin:0;text-wrap:balance}
+h1{font-size:var(--step-4);line-height:1}
+h2{font-size:var(--step-3);line-height:1.2}
+h3{font-size:var(--step-1);line-height:1.55}
+p{margin:0;text-wrap:pretty}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:.22em}
+:focus-visible{outline:2px solid currentColor;outline-offset:3px;border-radius:var(--radius-sm)}
+
+.skip{
+  position:absolute;inset-inline-start:var(--s-2);inset-block-start:-100px;
+  background:var(--ink);color:var(--ground);
+  display:inline-flex;align-items:center;min-block-size:44px;
+  padding-inline:var(--s-2);
+  border-radius:var(--radius-sm);z-index:50;transition:inset-block-start var(--dur-fast)
+}
+.skip:focus{inset-block-start:var(--s-2)}
+
+/* ===== layout ========================================================= */
+.wrap{
+  max-width:1360px;margin-inline:auto;
+  padding-inline:var(--s-3);
+  padding-inline-start:calc(var(--rail-size) + var(--s-3));
+}
+.masthead{
+  display:flex;align-items:baseline;gap:var(--s-2);flex-wrap:wrap;
+  padding-block:var(--s-3);border-block-end:1px solid var(--rule)
+}
+.masthead b{font-family:var(--font-display);font-weight:700;font-size:var(--step-1)}
+.masthead span{color:var(--ink-muted);font-size:var(--step--1)}
+
+.layout{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s-4)}
+@media (min-width:1000px){
+  .layout{grid-template-columns:minmax(0,46ch) minmax(0,1fr);gap:var(--s-6);align-items:start}
+}
+
+/* ===== the relief ===================================================== */
+.relief{
+  position:sticky;inset-block-start:0;
+  block-size:46vh;min-block-size:280px;
+  display:grid;place-items:stretch;
+  z-index:1;
+}
+@media (min-width:1000px){
+  .relief{block-size:100vh;order:2}
+  .prose{order:1}
+}
+.relief canvas{
+  inline-size:100%;block-size:100%;display:block;cursor:grab;touch-action:pan-y
+}
+.relief canvas:focus-visible{outline:2px solid currentColor;outline-offset:-4px}
+/* The note sits over the terrain on a phone, where the background is a lit
+   3D surface rather than the page ground, so it needs its own plate to stay
+   legible. A tint of the ground keeps it inside the colour system. */
+.relief-note{
+  position:absolute;inset-block-end:var(--s-2);inset-inline-start:var(--s-2);
+  margin:0;font-size:var(--step--1);color:var(--ink);
+  max-inline-size:32ch;line-height:1.45;
+  background:var(--ground);padding:6px 10px;border-radius:var(--radius-sm);
+  transition:background-color var(--dur-mid) linear
+}
+.relief-status{
+  position:absolute;inset:0;display:grid;place-content:center;gap:var(--s-1);
+  text-align:center;padding:var(--s-3);color:var(--ink-muted);font-size:var(--step--1)
+}
+
+/* ===== altitude rail ================================================== */
+.rail{
+  position:fixed;inset-block:0;inset-inline-start:0;inline-size:var(--rail-size);
+  display:flex;flex-direction:column;justify-content:center;align-items:center;
+  gap:var(--s-1);z-index:10;pointer-events:none;
+  border-inline-end:1px solid var(--rule);
+  background:var(--ground);
+  transition:background-color var(--dur-mid) linear
+}
+.rail-label{
+  font-size:var(--step--1);color:var(--ink-muted);
+  writing-mode:vertical-rl;letter-spacing:.04em
+}
+.rail-value{
+  font-family:var(--font-display);font-weight:700;font-size:var(--step-1);
+  font-variant-numeric:tabular-nums;line-height:1
+}
+.rail-unit{font-size:var(--step--1);color:var(--ink-muted)}
+.rail-track{
+  position:relative;inline-size:2px;flex:1 1 auto;max-block-size:46vh;
+  background:var(--rule);margin-block:var(--s-2)
+}
+.rail-dot{
+  position:absolute;inset-inline-start:50%;translate:-50% -50%;
+  inline-size:9px;block-size:9px;border-radius:50%;
+  background:var(--ink);inset-block-start:0
+}
+@media (max-width:999px){ .rail-track{max-block-size:28vh} }
+/* The rail narrows to 46px on a phone, where "2,480" at step-1 is 59px and
+   broke out of its own column. */
+@media (max-width:620px){
+  .rail-value{font-size:var(--step-0)}
+  .rail-label{font-size:10px}
+}
+
+/* ===== prose ========================================================== */
+.prose{padding-block:var(--s-5) var(--s-6)}
+section{padding-block:var(--s-6) 0;max-inline-size:58ch}
+section:first-of-type{padding-block-start:var(--s-4)}
+.lede{font-size:var(--step-1);line-height:1.55;margin-block-start:var(--s-3)}
+section p + p{margin-block-start:var(--s-3)}
+.eyebrow{
+  font-family:var(--font-display);font-weight:500;font-size:var(--step--1);
+  color:var(--ink-muted);margin-block-end:var(--s-1);
+  font-variant-numeric:tabular-nums
+}
+.hint{
+  font-size:var(--step--1);color:var(--ink-muted);margin-block-start:var(--s-3)
+}
+.aside{
+  font-size:var(--step--1);color:var(--ink-muted);line-height:1.5;
+  border-inline-start:2px solid var(--rule);padding-inline-start:var(--s-2);
+  margin-block-start:var(--s-3)
+}
+
+/* measurements: a list of figure + label, not cards */
+.figs{list-style:none;margin:var(--s-4) 0 0;padding:0;display:grid;gap:var(--s-2)}
+.figs li{
+  display:grid;grid-template-columns:auto 1fr;gap:var(--s-2);align-items:baseline;
+  padding-block-end:var(--s-2);border-block-end:1px solid var(--rule)
+}
+.figs b{
+  font-family:var(--font-display);font-weight:700;font-size:var(--step-2);
+  font-variant-numeric:tabular-nums;line-height:1.1;white-space:nowrap
+}
+.figs span{color:var(--ink-muted);font-size:var(--step--1);line-height:1.45}
+/* Below 620px the two-column figure row cannot hold a nowrap figure such as
+   "−417 עד −439 מ׳" and pushed the document 70px wider than the viewport.
+   Stack instead of shrinking the type. */
+@media (max-width:620px){
+  .figs li{grid-template-columns:1fr;gap:2px}
+  .figs b{font-size:var(--step-1);white-space:normal}
+}
+.figs .w b{color:var(--water)}
+.figs .fe b{color:var(--iron)}
+
+.sources{margin:var(--s-3) 0 0;padding:0;list-style:none;font-size:var(--step--1)}
+.sources li{color:var(--ink-muted)}
+/* Standalone links, not links inside a sentence, so they carry a real
+   target size rather than relying on the inline-link exception. */
+.sources a{display:inline-flex;align-items:center;min-block-size:44px;padding-block:2px}
+
+footer{
+  border-block-start:1px solid var(--rule);margin-block-start:var(--s-6);
+  padding-block:var(--s-4) var(--s-5);font-size:var(--step--1);color:var(--ink-muted)
+}
+
+/* Latin runs and figures inside Hebrew text keep their own direction. */
+bdi,.ltr{unicode-bidi:isolate}
+.ltr{direction:ltr}
+code{font-family:ui-monospace,monospace;font-size:.92em;unicode-bidi:isolate;direction:ltr}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{
+    animation-duration:.01ms!important;animation-iteration-count:1!important;
+    transition-duration:.01ms!important;scroll-behavior:auto!important
+  }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">דלג לתוכן</a>
+
+<aside class="rail" aria-hidden="true">
+  <span class="rail-label">רום</span>
+  <div class="rail-track"><span class="rail-dot" id="railDot"></span></div>
+  <strong class="rail-value" id="railValue">2,480</strong>
+  <span class="rail-unit">מ׳</span>
+</aside>
+
+<div class="wrap">
+  <header class="masthead">
+    <b>ארץ ישראל</b>
+    <span>הארץ נמדדת לגובה</span>
+  </header>
+
+  <div class="layout">
+    <div class="relief">
+      <canvas id="relief" tabindex="0" role="img"
+        aria-label="מודל שטח תלת-מימדי של ארץ ישראל, בנוי מנתוני גובה. ניתן לסובב בגרירה או בחצים."></canvas>
+      <p class="relief-status" id="reliefStatus">טוען נתוני גובה…</p>
+      <p class="relief-note" id="reliefNote"></p>
+    </div>
+
+    <main class="prose" id="main">
+
+      <section data-alt="2480" data-lat="0.02">
+        <h1>הארץ נמדדת לגובה</h1>
+        <p class="lede">ברצועה אחת, ברוחב של פחות ממאה קילומטרים, יורדים משלג על
+          מורדות החרמון אל פני השטח היבשתיים הנמוכים בעולם. כל מה שיש כאן, סלע וגשם וצומח ויישוב,
+          מסודר לפי הקו האנכי הזה.</p>
+        <p class="hint">גלול כדי לירד · גרור את המודל כדי לסובב</p>
+        <ul class="figs">
+          <li><b><bdi>2,480</bdi> מ׳</b><span>הנקודה הגבוהה במודל הזה</span></li>
+          <li><b><bdi>1,204–1,208</bdi> מ׳</b><span>הר מירון, הגבוה בתחומי ישראל</span></li>
+          <li><b><bdi>−430</bdi> מ׳</b><span>שפת ים המלח, השפל שאין נמוך ממנו ביבשה</span></li>
+        </ul>
+      </section>
+
+      <section data-alt="2400" data-lat="0.06">
+        <p class="eyebrow">01</p>
+        <h2>זה לא איור</h2>
+        <p>המודל שמלווה את העמוד הזה בנוי מנתוני גובה אמיתיים: <bdi>32</bdi>
+          אריחי שטח ממערך <span class="ltr">Terrain Tiles</span> הציבורי, בדגימה
+          של כ-<bdi>76</bdi> מטר לפיקסל, בין קווי האורך <bdi>34.15°</bdi>
+          ל-<bdi>35.95°</bdi> מזרח וקווי הרוחב <bdi>29.40°</bdi>
+          ל-<bdi>33.40°</bdi> צפון.</p>
+        <p>ובמקביל, הוא לא מכשיר מדידה. ב-<bdi>76</bdi> מטר לפיקסל פסגה חדה
+          מתמצעת כלפי מטה: הר מירון נקרא במודל <bdi>986</bdi> מ׳ לעומת
+          <bdi>1,204</bdi> מ׳ בפועל. לכן המודל נושא את <em>הצורה</em> של הארץ,
+          וכל מספר בעמוד הזה מגיע ממקור מפורסם ולא מהמודל.</p>
+        <p class="aside">פני הים נחתכו לאפס. אריחי המקור כוללים בתימטריה: קרקעית
+          הים התיכון נקראת בהם כ-<bdi>−1,900</bdi> מ׳. ללא החיתוך היה נפער חור
+          ביבשה.</p>
+      </section>
+
+      <section data-alt="2100" data-lat="0.03">
+        <p class="eyebrow">02 · פסגה · מעל <bdi>1,800</bdi> מ׳</p>
+        <h2>המקום שבו יורד שלג</h2>
+        <p>רכס החרמון הוא הקצה הצפוני של הגזרה. הפסגה עצמה, <bdi>2,814</bdi> מ׳,
+          נמצאת מצפון לחלון המפה הזאת; הקרקע הגבוהה בתוך החלון מגיעה
+          לכ-<bdi>2,480</bdi> מ׳ על מורדות הרכס.</p>
+        <p>החרמון הוא גם מקור המים. שלושת הנחלים שמזינים את הירדן, הדן והבניאס
+          והחצבני, נובעים באזורו.</p>
+        <ul class="figs">
+          <li><b><bdi>2,814</bdi> מ׳</b><span>פסגת הרכס</span></li>
+          <li><b><bdi>2,480</bdi> מ׳</b><span>הקרקע הגבוהה במודל</span></li>
+        </ul>
+      </section>
+
+      <section data-alt="1206" data-lat="0.11">
+        <p class="eyebrow">03 · אורן · <bdi>700–1,800</bdi> מ׳</p>
+        <h2>הגליל, וויכוח על <bdi>4</bdi> מטרים</h2>
+        <p>הרי הגליל העליון והתחתון נעים בדרך כלל בין <bdi>500</bdi>
+          ל-<bdi>700</bdi> מ׳, ומגיעים לשיאם בהר מירון.</p>
+        <p>כמה גבוה בדיוק? הערך „גאוגרפיה של ישראל” נוקב ב-<bdi>1,208</bdi> מ׳.
+          הערך „הר מירון” נוקב ב-<bdi>1,204</bdi> מ׳. ארבעה מטרים, שני מקורות,
+          ואין כאן תשובה אחת. העמוד הזה מראה את שניהם במקום לבחור. מירון הוא
+          הגבוה בתחומי ישראל, ושני בכמות הגשם אחרי החרמון.</p>
+        <ul class="figs">
+          <li><b><bdi>500–700</bdi> מ׳</b><span>טווח הרי הגליל</span></li>
+          <li><b><bdi>1,204–1,208</bdi> מ׳</b><span>הר מירון, לפי שני מקורות</span></li>
+        </ul>
+      </section>
+
+      <section data-alt="610" data-lat="0.30">
+        <p class="eyebrow">04 · גיר · <bdi>250–700</bdi> מ׳</p>
+        <h2>הגב של הארץ</h2>
+        <p>מזרחית למישור החוף עולה רכס ההר המרכזי. הגובה הממוצע שלו הוא
+          <bdi>610</bdi> מ׳. כמה בקעות חוצות אותו ממזרח למערב; הגדולה בהן, עמק
+          יזרעאל, נמשכת <bdi>48</bdi> ק״מ מחיפה דרום-מזרחה ורוחבה <bdi>19</bdi>
+          ק״מ בנקודה הרחבה ביותר.</p>
+        <p>ממערב, מישור החוף. רוחבו כ-<bdi>40</bdi> ק״מ בדרום ומצטמצם
+          לכ-<bdi>5</bdi> ק״מ בלבד בצפון, רצועה שהולכת ונחנקת בין ההר לים.</p>
+        <ul class="figs">
+          <li><b><bdi>610</bdi> מ׳</b><span>גובה ממוצע של רכס ההר</span></li>
+          <li><b><bdi>48 × 19</bdi> ק״מ</b><span>עמק יזרעאל</span></li>
+          <li><b><bdi>40 → 5</bdi> ק״מ</b><span>רוחב מישור החוף, מדרום לצפון</span></li>
+        </ul>
+      </section>
+
+      <section data-alt="300" data-lat="0.78">
+        <p class="eyebrow">05 · לס · <bdi>0–250</bdi> מ׳</p>
+        <h2>יותר ממחצית הארץ</h2>
+        <p>הנגב מחזיק כ-<bdi>12,000</bdi> קמ״ר, יותר ממחצית שטחה היבשתי של
+          ישראל. גאוגרפית הוא המשך של מדבר סיני, משולש שבסיסו בצפון, באזור באר
+          שבע וים המלח, וקודקודו באילת.</p>
+        <p>ייחודיים לנגב המכתשים: רמון, הגדול והקטן. אלה אינם מכתשי פגיעה אלא
+          צורת בליה שנוצרת כשסלע רך נשחק מתחת לכיסוי קשה, והתקרה מתמוטטת פנימה.</p>
+        <p>הגשם יורד לפי אזור: <bdi>300</bdi> מ״מ בשנה בצפון הנגב,
+          <bdi>250</bdi> במערבו, <bdi>200</bdi> במרכזו. רמת הנגב נמצאת בין
+          <bdi>370</bdi> ל-<bdi>520</bdi> מ׳ מעל פני הים, עם טמפרטורות קיצוניות
+          בקיץ ובחורף.</p>
+        <ul class="figs">
+          <li class="fe"><b><bdi>12,000</bdi> קמ״ר</b><span>שטח הנגב</span></li>
+          <li><b><bdi>300 / 250 / 200</bdi> מ״מ</b><span>גשם שנתי: צפון, מערב, מרכז</span></li>
+          <li><b><bdi>370–520</bdi> מ׳</b><span>רמת הנגב</span></li>
+        </ul>
+      </section>
+
+      <section data-alt="-213" data-lat="0.42">
+        <p class="eyebrow">06 · בקע</p>
+        <h2>קרע באורך <bdi>6,500</bdi> ק״מ</h2>
+        <p>בקע הירדן אינו עמק. הוא קטע אחד בשבר הסורי-אפריקאי, קרע יבשתי שאורכו
+          <bdi>6,500</bdi> ק״מ. בתוך הגזרה הזאת הוא מכיל את הירדן, את הכינרת
+          ואת ים המלח, שלושתם על אותו קו שבירה.</p>
+        <p>הירדן הוא הנחל הארוך בארץ, <bdi>322</bdi> ק״מ. הכינרת שוכנת
+          כ-<bdi>213</bdi> מ׳ מתחת לפני הים, שטחה <bdi>165</bdi> קמ״ר, והיא
+          מחזיקה כשלושה קמ״ק מים, המאגר המרכזי של הקו הארצי.</p>
+        <ul class="figs">
+          <li><b><bdi>6,500</bdi> ק״מ</b><span>אורך השבר הסורי-אפריקאי</span></li>
+          <li class="w"><b><bdi>322</bdi> ק״מ</b><span>אורך הירדן</span></li>
+          <li class="w"><b><bdi>−213</bdi> מ׳</b><span>מפלס הכינרת</span></li>
+          <li class="w"><b><bdi>165</bdi> קמ״ר</b><span>שטח הכינרת</span></li>
+        </ul>
+      </section>
+
+      <section data-alt="-430" data-lat="0.48">
+        <p class="eyebrow">07 · מלח · מתחת לאפס</p>
+        <h2>השפל שאין נמוך ממנו</h2>
+        <p>ים המלח הוא פני השטח היבשתיים הנמוכים בכוכב. שטחו <bdi>1,020</bdi>
+          קמ״ר. מפלסו? אין לזה תשובה אחת: המקורות נוקבים ב-<bdi>−417</bdi>,
+          <bdi>−420</bdi>, <bdi>−430</bdi> ואף <bdi>−439</bdi> מ׳. כולם נכונים, כל אחד
+          לשנה אחרת. המפלס יורד בקצב של כמטר בשנה, ולכן כל מספר מפורסם הוא צילום
+          רגע.</p>
+        <p>זו אולי העובדה הכי חשובה בעמוד הזה: הנתון הגאוגרפי הזה אינו קבוע. הוא
+          משתנה תוך כדי קריאה.</p>
+        <ul class="figs">
+          <li class="w"><b><bdi>1,020</bdi> קמ״ר</b><span>שטח ים המלח</span></li>
+          <li class="w"><b><bdi>−417</bdi> עד <bdi>−439</bdi> מ׳</b><span>טווח המפלסים המפורסמים</span></li>
+          <li class="fe"><b>כ-<bdi>1</bdi> מ׳ בשנה</b><span>קצב הירידה</span></li>
+        </ul>
+      </section>
+
+      <section data-alt="-430" data-lat="0.60">
+        <p class="eyebrow">08 · אקלים</p>
+        <h2>מ-<bdi>900</bdi> מ״מ ל-<bdi>30</bdi></h2>
+        <p>חציה הצפוני של הארץ הוא אקלים ים-תיכוני: קיץ ארוך, חם וללא גשם,
+          וחורף קצר וגשום. חציה הדרומי חצי-יבש ומדברי. הסיבה היא המקום עצמו: בין
+          הצחיחות הסובטרופית של סהרה וערב לבין הלחות של המזרח התיכון והלבנט.</p>
+        <p>בצפון יורדים יותר מ-<bdi>900</bdi> מ״מ גשם בשנה. בדרום הרחוק, כ-<bdi>30</bdi> מ״מ. פי שלושים, באותה ארץ, במרחק נסיעה של כמה שעות.</p>
+        <p>ינואר הוא החודש הקר, בממוצע ארצי של <bdi>6°</bdi> עד <bdi>15°</bdi>.
+          יולי ואוגוסט הם החמים, <bdi>22°</bdi> עד <bdi>33°</bdi>.</p>
+        <ul class="figs">
+          <li class="w"><b><bdi>900+</bdi> מ״מ</b><span>גשם שנתי בצפון</span></li>
+          <li class="fe"><b>כ-<bdi>30</bdi> מ״מ</b><span>גשם שנתי בדרום הרחוק</span></li>
+          <li><b><bdi>6°–15°</bdi></b><span>ינואר, ממוצע ארצי</span></li>
+          <li><b><bdi>22°–33°</bdi></b><span>יולי–אוגוסט</span></li>
+        </ul>
+      </section>
+
+      <section data-alt="-430" data-lat="0.88">
+        <p class="eyebrow">09</p>
+        <h2>ארץ בגודל של מדרון</h2>
+        <p>שטחה של ישראל כ-<bdi>20,770</bdi> קמ״ר, מהם <bdi>445</bdi> קמ״ר מים
+          פנימיים. בשטח כזה, המדרון האנכי, כמעט שלושה קילומטרים של הפרש גובה,
+          הוא מה שמייצר ארבעה אזורים גאוגרפיים, שני אקלימים ופי שלושים בגשם.</p>
+        <ul class="figs">
+          <li><b><bdi>20,770</bdi> קמ״ר</b><span>שטח ישראל</span></li>
+          <li class="w"><b><bdi>445</bdi> קמ״ר</b><span>מים פנימיים</span></li>
+        </ul>
+      </section>
+
+      <section data-alt="-430" data-lat="0.95">
+        <h2>מאיפה המספרים</h2>
+        <p>כל נתון בעמוד מגיע מ-<span class="ltr">Wikipedia</span>,
+          <span class="ltr">Geography of Israel</span>, ומהערכים המקושרים ממנו,
+          המצטטים את ה-<span class="ltr">US Library of Congress Country
+          Study</span> ואת ה-<span class="ltr">CIA World Factbook</span>. המודל
+          הטופוגרפי בנוי מ-<span class="ltr">AWS Terrain Tiles</span> (קידוד
+          <code>terrarium</code>, נגזר מ-<span class="ltr">SRTM</span>), רשות
+          הציבור.</p>
+        <p>במקום שבו המקורות חלוקים, בהר מירון ובמפלס ים המלח, העמוד מציג את
+          המחלוקת ולא בוחר צד. המודל התלת-מימדי מתאר צורה, לא מודד גבהים.</p>
+        <ul class="sources">
+          <li><a href="https://en.wikipedia.org/wiki/Geography_of_Israel" class="ltr">en.wikipedia.org/wiki/Geography_of_Israel</a></li>
+          <li><a href="https://en.wikipedia.org/wiki/Mount_Meron" class="ltr">en.wikipedia.org/wiki/Mount_Meron</a></li>
+          <li><a href="https://registry.opendata.aws/terrain-tiles" class="ltr">registry.opendata.aws/terrain-tiles</a></li>
+        </ul>
+      </section>
+    </main>
+  </div>
+
+  <footer>
+    <p>עמוד על הגאוגרפיה הפיזית של ארץ ישראל: צורת קרקע, רום וגשם.
+      כל הנתונים מקורם במקורות המפורטים למעלה.</p>
+  </footer>
+</div>
+
+<script type="module">
+const statusEl = document.getElementById('reliefStatus');
+const noteEl   = document.getElementById('reliefNote');
+const railVal  = document.getElementById('railValue');
+const railDot  = document.getElementById('railDot');
+const sections = [...document.querySelectorAll('section[data-alt]')];
+const reduce   = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---- the altitude bands: the five anchors from DESIGN.md ------------- */
+const BANDS = [
+  { m: -440, ground: '#E9E7DC', ink: '#1F2E2D' },
+  { m: 0,    ground: '#E9E7DC', ink: '#1F2E2D' },
+  { m: 250,  ground: '#EBD6B4', ink: '#3A2810' },
+  { m: 700,  ground: '#E4DBC6', ink: '#2B2418' },
+  { m: 1800, ground: '#DDE7DC', ink: '#1B2E22' },
+  { m: 2500, ground: '#E6EDF1', ink: '#15232B' },
+];
+const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+const css = (c) => `rgb(${c[0]} ${c[1]} ${c[2]})`;
+
+function paint(metres) {
+  let i = 0;
+  while (i < BANDS.length - 2 && metres > BANDS[i + 1].m) i++;
+  const a = BANDS[i], b = BANDS[i + 1];
+  // Reduced motion gets the nearest band, not a blend: no colour travel.
+  const t = reduce
+    ? (metres - a.m > b.m - metres ? 1 : 0)
+    : Math.min(1, Math.max(0, (metres - a.m) / (b.m - a.m)));
+  const ground = mix(hex(a.ground), hex(b.ground), t);
+  const ink    = mix(hex(a.ink),    hex(b.ink),    t);
+  const muted  = mix(ink, ground, 0.25);
+  const s = document.documentElement.style;
+  s.setProperty('--ground', css(ground));
+  s.setProperty('--ink', css(ink));
+  s.setProperty('--ink-muted', css(muted));
+  s.setProperty('--rule', `rgba(${ink[0]} ${ink[1]} ${ink[2]} / .18)`);
+}
+
+/* ---- read the scroll position as an altitude and a latitude --------- */
+function currentView() {
+  const mid = innerHeight * 0.42;
+  let prev = sections[0], next = sections[0];
+  for (const el of sections) {
+    const top = el.getBoundingClientRect().top;
+    if (top <= mid) { prev = el; next = el; } else { next = el; break; }
+  }
+  let t = 0;
+  if (prev !== next) {
+    const a = prev.getBoundingClientRect().top;
+    const b = next.getBoundingClientRect().top;
+    t = b === a ? 0 : Math.min(1, Math.max(0, (mid - a) / (b - a)));
+  }
+  const num = (el, k) => parseFloat(el.dataset[k]);
+  return {
+    alt: num(prev, 'alt') + (num(next, 'alt') - num(prev, 'alt')) * t,
+    lat: num(prev, 'lat') + (num(next, 'lat') - num(prev, 'lat')) * t,
+  };
+}
+
+let relief = null;
+let queued = false;
+
+function update() {
+  queued = false;
+  const { alt, lat } = currentView();
+  paint(alt);
+  railVal.textContent = Math.round(alt).toLocaleString('he-IL');
+  // The rail dot maps the full range onto the track, top = highest.
+  const p = 1 - Math.min(1, Math.max(0, (alt + 440) / (2500 + 440)));
+  railDot.style.insetBlockStart = `${(p * 100).toFixed(1)}%`;
+  if (relief) relief.setProgress(lat);
+}
+
+addEventListener('scroll', () => {
+  if (queued) return;
+  queued = true;
+  requestAnimationFrame(update);
+}, { passive: true });
+addEventListener('resize', update, { passive: true });
+
+update();
+
+/* The relief is the point of the page but not its content. Loading the 3D
+   library eagerly put a 670 KB parse plus an 84k-vertex build on the
+   critical path and Lighthouse measured 780 ms of blocking. Deferring to
+   idle lets the text be readable and interactive first; the relief arrives
+   a moment later into a slot that already reserves its space, so nothing
+   shifts. */
+const whenIdle = (fn) => (
+  'requestIdleCallback' in window
+    ? requestIdleCallback(fn, { timeout: 2000 })
+    : setTimeout(fn, 200)
+);
+
+addEventListener('load', () => whenIdle(async () => {
+  try {
+    const { mountRelief } = await import('./js/relief.js');
+    relief = await mountRelief({
+      canvas: document.getElementById('relief'),
+      base: 'data',
+      statusEl,
+    });
+    noteEl.textContent =
+      `מודל שטח · נתוני SRTM · כ-76 מ׳/פיקסל · הגבהה אנכית ×${relief.exaggeration}`;
+    update();
+  } catch (err) {
+    statusEl.textContent = 'לא הצלחנו לטעון את מודל השטח. שאר העמוד זמין.';
+    console.error('relief failed:', err);
+  }
+}), { once: true });
+</script>
+</body>
+</html>

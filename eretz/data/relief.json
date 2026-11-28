@@ -1,0 +1,21 @@
+{
+  "data": "relief.bin",
+  "seaSentinel": -32768,
+  "format": "Int16 little-endian, row-major, metres above sea level",
+  "width": 180,
+  "height": 469,
+  "count": 84420,
+  "min": -439.0,
+  "max": 2479.5,
+  "bbox": {
+    "lonMin": 34.15,
+    "lonMax": 35.95,
+    "latMin": 29.4,
+    "latMax": 33.4
+  },
+  "seaClampedBelow": -440,
+  "source": "AWS Terrain Tiles (terrarium), SRTM-derived. Public domain.",
+  "sourceUrl": "https://s3.amazonaws.com/elevation-tiles-prod/terrarium",
+  "sourceZoom": 9,
+  "resolutionNote": "zoom 9 is about 76 m/px at this latitude; sharp summits average down, so this describes shape, not point elevation"
+}

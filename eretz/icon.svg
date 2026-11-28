@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img"
+     aria-label="פרופיל גובה: רכס היורד אל שפל">
+  <rect width="32" height="32" fill="#E4DBC6"/>
+  <!-- The page in one mark: a ridge falling to below the line.
+       Left to right is north to south; the flat run at the bottom sits
+       under the sea-level rule, as the Dead Sea does. -->
+  <path d="M1 20 L6 7 L11 15 L15 11 L19 19 L22 26 L31 26"
+        fill="none" stroke="#2B2418" stroke-width="2.4"
+        stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M1 22.5 H31" stroke="#2F5156" stroke-width="1.2" opacity=".85"/>
+</svg>
