@@ -242,6 +242,25 @@ from a cited published source instead of from the mesh. The page says so.
   84k vertices cost ~250 ms a frame against ~67 ms for 21k, while cutting pixels
   alone changed little. A real GPU does not care, so detect the renderer rather
   than taking detail away from every visitor. (2026-11-27)
+- A 3D model on a teaching page must say *where*, not just show terrain. — The
+  first build let you read about the Negev while the camera showed the Galilee,
+  with nothing connecting the two: the relief was scenery. A dimmed-outside
+  locator band plus a label anchored to it turns it into an instrument.
+  (2026-11-28)
+- The locator band is discrete, the camera is continuous. — Driving the band
+  off the interpolated scroll position made the label flip at the halfway mark
+  while the band kept sliding, so the two disagreed. A marker names a place; it
+  must not sit between two of them. (2026-11-28)
+- To focus part of a scene, dim the rest. — Lifting the band 16% was invisible
+  against varied terrain; dropping everything else to 62% reads immediately.
+  Measured from the render: the band peaks at 156 mean luminance against ~115
+  outside it. (2026-11-28)
+- An element positioned from a 3D projection must use PHYSICAL offsets. — The
+  projection returns pixels from the canvas's left edge, `inset-inline-start`
+  resolves to the *right* edge in RTL, and `transform: translateX` never flips.
+  Mixing them put the label 600 px off the canvas. This is the one documented
+  exception to logical-properties-only: a map's coordinates are not logical.
+  (2026-11-28)
 - A lab metric is not the gate; the interaction is. — Deferring the 3D to idle
   made TBT *worse* (780 → 930 ms) while making the text usable at 110 ms. What
   actually fixed responsiveness, scroll p95 352 → 184 ms, was the mesh

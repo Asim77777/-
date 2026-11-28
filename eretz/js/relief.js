@@ -124,12 +124,46 @@ async function buildMesh(man, data, step, sea) {
   await yieldToMain();
   geo.computeVertexNormals();
 
+  // A band of the land lifts where the reader currently is. Without it the
+  // relief is scenery: you read about the Negev while looking at the Galilee
+  // and nothing says where the Negev is. Injected into the standard material
+  // rather than recolouring 84k vertices every frame.
+  const band = {
+    uBandZ: { value: 0 },        // world Z of the band centre, in km
+    uBandHalf: { value: 26 },    // half-width in km
+    uBandOn: { value: 0 },       // 0..1, so it can fade rather than snap
+  };
   const mat = new THREE.MeshStandardMaterial({
     vertexColors: true, roughness: 0.92, metalness: 0.0, flatShading: false,
   });
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, band);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vBandZ;')
+      .replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nvBandZ = (modelMatrix * vec4(position, 1.0)).z;',
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying float vBandZ;\n'
+        + 'uniform float uBandZ;\nuniform float uBandHalf;\nuniform float uBandOn;',
+      )
+      .replace(
+        '#include <color_fragment>',
+        '#include <color_fragment>\n'
+        + 'float dBand = abs(vBandZ - uBandZ) / uBandHalf;\n'
+        + 'float inBand = 1.0 - smoothstep(0.55, 1.15, dBand);\n'
+        // Dimming everything else reads far better than lifting the band:
+        // a 16% lift was invisible against varied terrain.
+        + 'float dim = mix(1.0, mix(0.62, 1.0, inBand), uBandOn);\n'
+        + 'diffuseColor.rgb *= dim;',
+      );
+  };
   const mesh = new THREE.Mesh(geo, mat);
   mesh.rotation.x = -Math.PI / 2;      // lay the plane down; +Y becomes north
-  return { mesh, kmX, kmY, W, H };
+  return { mesh, kmX, kmY, W, H, band };
 }
 
 /* ---------- scene ----------------------------------------------------- */
@@ -156,7 +190,7 @@ export async function mountRelief({ canvas, base, onAltitude, statusEl }) {
   // halves the mesh only when there is no hardware renderer rather than
   // taking the detail away from everyone.
   const step = innerWidth < 760 || isSoftwareRenderer(renderer) ? 2 : 1;
-  const { mesh, kmX, kmY } = await buildMesh(man, data, step, man.seaSentinel ?? -32768);
+  const { mesh, kmX, kmY, band } = await buildMesh(man, data, step, man.seaSentinel ?? -32768);
 
   const scene = new THREE.Scene();
   scene.add(mesh);
@@ -338,6 +372,35 @@ export async function mountRelief({ canvas, base, onAltitude, statusEl }) {
       progress = next;
       requestFrame();
       if (onAltitude) onAltitude(progress);
+    },
+
+    /**
+     * Put the locator band on one section's latitude, 0 north to 1 south,
+     * or hide it with null. Discrete on purpose: the band names the place
+     * being read, so it must not sit between two of them while the camera
+     * glides. lat 0 is the north edge, which is -Z in world space.
+     */
+    setBand(lat) {
+      const on = lat == null ? 0 : 1;
+      const z = lat == null ? band.uBandZ.value : (lat - 0.5) * kmY;
+      if (band.uBandOn.value === on && band.uBandZ.value === z) return;
+      band.uBandOn.value = on;
+      band.uBandZ.value = z;
+      requestFrame();
+    },
+
+    /**
+     * Where the band sits on screen, in canvas pixels, so the page can
+     * anchor its label to the land instead of parking it in a corner.
+     */
+    bandScreenPos() {
+      if (!band.uBandOn.value) return null;
+      _p.set(0, 0, band.uBandZ.value).project(camera);
+      if (_p.z > 1) return null;
+      return {
+        x: (_p.x * 0.5 + 0.5) * canvas.clientWidth,
+        y: (-_p.y * 0.5 + 0.5) * canvas.clientHeight,
+      };
     },
     exaggeration: VERTICAL_EXAGGERATION,
     manifest: man,

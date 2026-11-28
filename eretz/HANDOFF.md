@@ -42,7 +42,16 @@ Each section carries two attributes that drive the page:
 
 - `data-alt` — the altitude in metres. Drives the rail reading and the ground
   colour. Keep the sequence descending or the page stops making sense.
-- `data-lat` — where the camera looks, 0 at the north edge to 1 at the south.
+- `data-lat` — where the camera looks, and where the locator band sits, 0 at
+  the north edge to 1 at the south.
+- `data-place` — the Hebrew name of the stretch of land this section is about.
+  It appears as a label pinned to the band on the relief. Leave it empty and
+  both the label and the band disappear, which is what the sources section
+  does.
+
+The band marks the section you are reading, not an interpolated position
+between two. If you add a section, give it all three attributes or the relief
+will stop agreeing with the text.
 
 `COPY.md` holds the same text as a plain document; if you rewrite a section,
 update both so the next person can review wording without reading markup.
