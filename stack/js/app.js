@@ -19,6 +19,7 @@ menu.addEventListener('click', (e) => { if (e.target.closest('a')) { menu.classL
 /* ---------- hero: every shoe in orbit (falls back to the morphing drawing) ---------- */
 const heroList = MODELS;
 let hi = 0, timer = 0, paused = reduce, inBrands = false;
+const labelEl = $('.label');
 const space = createSpace($('#space'), heroList, {
   reduce,
   onFocus: (i) => label(i),
@@ -31,6 +32,11 @@ if (space) space.bindStage($('#stage'));
 function label(i) {
   hi = (i + heroList.length) % heroList.length;
   const m = heroList[hi];
+  if (!reduce && labelEl.animate) {
+    labelEl.querySelectorAll('.label-brand, .label-name, .label-row').forEach((n) => n.animate(
+      [{ filter: 'blur(2px)', opacity: 0.4 }, { filter: 'blur(0)', opacity: 1 }],
+      { duration: 220, easing: 'cubic-bezier(.23, 1, .32, 1)' }));
+  }
   $('#hero-brand').textContent = brandOf[m.brand].name;
   $('#hero-name').textContent = m.name;
   $('#hero-kind').textContent = m.kind;
@@ -53,6 +59,7 @@ $('#hero-more').addEventListener('click', () => openSheet(heroList[hi]));
 const play = $('#hero-play');
 function setPaused(p) {
   paused = p; play.setAttribute('aria-pressed', p);
+  labelEl.setAttribute('aria-live', p ? 'polite' : 'off'); // no announcements while it spins
   play.setAttribute('aria-label', p ? 'Play rotation' : 'Pause rotation'); restart();
 }
 play.addEventListener('click', () => setPaused(!paused));
@@ -114,15 +121,28 @@ function card(m) {
   const more = el('button', 'card-more'); more.append(el('span', null, `Details for ${m.name}`));
   more.addEventListener('click', () => openSheet(m));
   li.append(art, body, more);
-  if (!reduce && matchMedia('(hover: hover)').matches) {
-    li.addEventListener('pointermove', (e) => {
-      const r = li.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
-      li.style.setProperty('--rx', `${(-y * 10).toFixed(2)}deg`); li.style.setProperty('--ry', `${(x * 12).toFixed(2)}deg`);
-      li.style.setProperty('--gx', `${(x + 0.5) * 100}%`); li.style.setProperty('--gy', `${(y + 0.5) * 100}%`);
-    });
-    li.addEventListener('pointerleave', () => { li.style.setProperty('--rx', '0deg'); li.style.setProperty('--ry', '0deg'); });
-  }
+  if (!reduce && matchMedia('(hover: hover) and (pointer: fine)').matches) tilt(li);
   return li;
+}
+
+/* Card tilt follows the pointer through a spring, so it has weight instead of snapping. */
+function tilt(card) {
+  let tx = 0, ty = 0, x = 0, y = 0, vx = 0, vy = 0, raf = 0;
+  const K = 0.12, D = 0.72; // stiffness, damping
+  const loop = () => {
+    vx = (vx + (tx - x) * K) * D; vy = (vy + (ty - y) * K) * D; x += vx; y += vy;
+    card.style.transform = `rotateX(${(-y * 10).toFixed(2)}deg) rotateY(${(x * 12).toFixed(2)}deg)`;
+    raf = Math.abs(tx - x) + Math.abs(ty - y) + Math.abs(vx) + Math.abs(vy) > 0.0005 ? requestAnimationFrame(loop) : 0;
+    if (!raf && tx === 0 && ty === 0) card.style.transform = '';
+  };
+  const kick = () => { if (!raf) raf = requestAnimationFrame(loop); };
+  card.addEventListener('pointermove', (e) => {
+    const r = card.getBoundingClientRect();
+    tx = (e.clientX - r.left) / r.width - 0.5; ty = (e.clientY - r.top) / r.height - 0.5;
+    card.style.setProperty('--gx', `${(tx + 0.5) * 100}%`); card.style.setProperty('--gy', `${(ty + 0.5) * 100}%`);
+    kick();
+  });
+  card.addEventListener('pointerleave', () => { tx = 0; ty = 0; kick(); });
 }
 
 function wireRail(track, prev, next, fill) {
@@ -140,8 +160,8 @@ function wireRail(track, prev, next, fill) {
   track.addEventListener('scroll', update, { passive: true });
   addEventListener('resize', update); update();
   // mouse drag (touch scrolls natively)
-  let down = false, sx = 0, sl = 0, moved = 0;
-  track.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') return; down = true; sx = e.clientX; sl = track.scrollLeft; moved = 0; });
+  let down = false, sx = 0, sl = 0, moved = 0, t0 = 0;
+  track.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') return; down = true; sx = e.clientX; sl = track.scrollLeft; moved = 0; t0 = performance.now(); });
   addEventListener('pointermove', (e) => {
     if (!down) return; const dx = e.clientX - sx; moved = Math.abs(dx);
     if (moved > 5) { track.classList.add('dragging'); track.scrollLeft = sl - dx; }
@@ -150,7 +170,10 @@ function wireRail(track, prev, next, fill) {
     if (!down) return; down = false;
     if (track.classList.contains('dragging')) {
       track.classList.remove('dragging');
-      const w = step(); track.scrollTo({ left: Math.round(track.scrollLeft / w) * w, behavior: 'smooth' });
+      const w = step(), dx = track.scrollLeft - sl, v = Math.abs(dx) / (performance.now() - t0);
+      const base = Math.round(sl / w) * w;
+      const left = v > 0.11 ? base + Math.sign(dx) * w : Math.round(track.scrollLeft / w) * w;
+      track.scrollTo({ left, behavior: reduce ? 'auto' : 'smooth' });
     }
   });
   track.addEventListener('keydown', (e) => {

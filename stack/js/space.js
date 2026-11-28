@@ -179,14 +179,16 @@ export function createSpace(canvas, models, { reduce = false, onFocus = () => {}
 
   const ray = new T.Raycaster(), ndc = new T.Vector2();
   function bindStage(el) {
-    let downX = 0, moved = 0;
-    el.addEventListener('pointerdown', (e) => { dragging = true; lastX = downX = e.clientX; moved = 0; vel = 0; el.setPointerCapture(e.pointerId); });
+    let downX = 0, moved = 0, pid = null;
+    el.addEventListener('pointerdown', (e) => {
+      if (dragging || e.target.closest('button, a, .label')) return; // ignore extra fingers and controls
+      pid = e.pointerId; dragging = true; lastX = downX = e.clientX; moved = 0; vel = 0; el.setPointerCapture(e.pointerId); });
     el.addEventListener('pointermove', (e) => {
-      if (!dragging) return; const dx = e.clientX - lastX; lastX = e.clientX; moved += Math.abs(dx);
+      if (!dragging || e.pointerId !== pid) return; const dx = e.clientX - lastX; lastX = e.clientX; moved += Math.abs(dx);
       rot += dx * 0.006; target = rot; vel = dx * 0.006 * 0.6;
     });
     const up = (e) => {
-      if (!dragging) return; dragging = false;
+      if (!dragging || e.pointerId !== pid) return; dragging = false; pid = null;
       target = Math.round((rot + vel * 8) / step) * step; vel = 0;
       if (moved < 6) {
         const r = canvas.getBoundingClientRect();
