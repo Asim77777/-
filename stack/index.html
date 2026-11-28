@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stack Height | The 2026 sneaker guide</title>
 <meta name="description" content="Thirteen new shoes from Nike, adidas, PUMA and New Balance: what each is for, what it costs and when it landed, checked against the brands’ own announcements.">
-<meta name="theme-color" content="#E9EAE6">
+<meta name="theme-color" content="#070A14">
 <meta property="og:title" content="Stack Height | The 2026 sneaker guide">
 <meta property="og:description" content="Thirteen new shoes from Nike, adidas, PUMA and New Balance, checked against the brands’ own announcements.">
 <meta property="og:image" content="og.png">
@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="css/site.css">
 </head>
 <body data-accent="nike">
+<canvas id="space" aria-hidden="true"></canvas>
 <a class="skip" href="#main">Skip to content</a>
 
 <header class="top">
@@ -38,8 +39,8 @@
 <main id="main">
   <section class="hero" id="top" aria-labelledby="hero-title">
     <div class="hero-copy">
-      <p class="kicker">The 2026 sneaker guide</p>
-      <h1 id="hero-title">Every shoe that mattered this year, in one drawing.</h1>
+      <p class="kicker">The 2026 sneaker guide, seen from orbit</p>
+      <h1 id="hero-title">Every shoe that mattered this year, in one orbit.</h1>
       <p class="lede">Thirteen new models from Nike, adidas, PUMA and New Balance. What each one is for, what it costs, and when it landed, checked against the brands’ own announcements.</p>
       <div class="hero-actions">
         <a class="btn btn-solid" href="#fit">Find your pair</a>
@@ -47,21 +48,21 @@
       </div>
     </div>
 
-    <figure class="stage" aria-roledescription="carousel" aria-label="Featured shoes">
-      <div class="stage-grid" aria-hidden="true"></div>
+    <div class="stage" id="stage" role="group" aria-roledescription="carousel" aria-label="Shoes in orbit. Drag to spin, click a shoe for details.">
       <svg class="shoe shoe-hero" id="hero-shoe" aria-hidden="true"></svg>
-      <figcaption class="label" aria-live="polite">
+      <div class="label" aria-live="polite">
         <span class="label-brand" id="hero-brand">Nike</span>
         <strong class="label-name" id="hero-name">Alphafly 4</strong>
         <span class="label-row"><span id="hero-kind">Marathon racer</span><span id="hero-price">$280</span></span>
-      </figcaption>
+        <button class="label-more" id="hero-more" type="button">Open details</button>
+      </div>
       <div class="stage-ctrl">
         <button class="icon-btn" id="hero-prev" aria-label="Previous shoe"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-        <ol class="dots" id="hero-dots" aria-label="Choose a shoe"></ol>
+        <span class="stage-hint" id="stage-hint">Drag the orbit</span>
         <button class="icon-btn" id="hero-next" aria-label="Next shoe"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
         <button class="icon-btn" id="hero-play" aria-label="Pause rotation" aria-pressed="false"><svg viewBox="0 0 24 24"><path class="i-pause" d="M9 5v14M15 5v14"/><path class="i-play" d="M8 5l11 7-11 7z"/></svg></button>
       </div>
-    </figure>
+    </div>
   </section>
 
   <div class="ticker" aria-label="Release dates">
@@ -119,7 +120,7 @@
 <footer class="foot">
   <div class="foot-mark">Stack Height</div>
   <p>An independent guide. Not affiliated with or endorsed by Nike, adidas, PUMA or New Balance; their names are trademarks of their owners.</p>
-  <p>Drawings are illustrations, not product photos or retail colourways. Prices are US launch prices where the brand or a major retailer published one. Check with the brand before you buy.</p>
+  <p>Shoe drawings are illustrations, not product photos or retail colourways. 3D engine: three.js (MIT). Prices are US launch prices where the brand or a major retailer published one. Check with the brand before you buy.</p>
   <p class="foot-date">Facts last checked 28 November 2026. Each shoe links to its source.</p>
 </footer>
 
@@ -135,6 +136,7 @@
   </div>
 </dialog>
 
+<script src="vendor/three.min.js"></script>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

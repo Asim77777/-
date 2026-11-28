@@ -114,3 +114,22 @@ export function staticShoe(model, cls = '') {
   createShoe(svg).set(model, { animate: false });
   return svg;
 }
+
+/* Standalone SVG string (attributes inline) for drawing onto a WebGL texture. */
+export function svgMarkup(model, line = '#15171C') {
+  const g = geometry(model.shape), c = model.colors;
+  const h = c.upper.replace('#', ''), n = (i) => parseInt(h.slice(i, i + 2), 16) / 255;
+  const detail = 0.2126 * n(0) + 0.7152 * n(2) + 0.0722 * n(4) < 0.35 ? '#E9EAE6' : '#15171C';
+  const pods = g.podR > 0.5 ? g.pods.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${g.podR}" fill="#F4F5EF" stroke="${line}" stroke-width="2"/>`).join('') : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -20 600 320" width="1200" height="640">
+  ${g.finO ? `<path d="${g.fin}" fill="none" stroke="${line}" stroke-width="6" stroke-linecap="round"/>` : ''}
+  <path d="${g.up}" fill="${c.upper}" stroke="${line}" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="${g.seams}" fill="none" stroke="${detail}" stroke-width="1.5" opacity=".7"/>
+  <path d="${g.band}" fill="none" stroke="${c.band}" stroke-width="10" stroke-linecap="round"/>
+  <path d="${g.laces}" fill="none" stroke="${detail}" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="${g.mid}" fill="${c.mid}" stroke="${line}" stroke-width="2.5" stroke-linejoin="round"/>
+  ${g.plateO ? `<path d="${g.plate}" fill="none" stroke="${line}" stroke-width="1.6" stroke-dasharray="7 5"/>` : ''}
+  ${pods}
+  <path d="${g.outsole}" fill="none" stroke="${line}" stroke-width="6" stroke-linecap="round"/>
+</svg>`;
+}

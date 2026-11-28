@@ -1,5 +1,6 @@
 import { BRANDS, MODELS, TIMELINE } from './models.js';
 import { createShoe, staticShoe } from './shoe.js';
+import { createSpace } from './space.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -15,31 +16,40 @@ menuBtn.addEventListener('click', () => {
 });
 menu.addEventListener('click', (e) => { if (e.target.closest('a')) { menu.classList.remove('open'); menuBtn.setAttribute('aria-expanded', 'false'); } });
 
-/* ---------- hero: one drawing, every shoe ---------- */
-const heroList = MODELS.filter((m) => !m.id.includes('hyrox'));
-const hero = createShoe($('#hero-shoe'));
-const dots = $('#hero-dots');
-let hi = 0, timer = 0, paused = reduce;
-heroList.forEach((m, i) => {
-  const li = el('li'); const b = el('button');
-  b.setAttribute('aria-label', `${brandOf[m.brand].name} ${m.name}`);
-  b.addEventListener('click', () => { show(i); restart(); });
-  li.append(b); dots.append(li);
+/* ---------- hero: every shoe in orbit (falls back to the morphing drawing) ---------- */
+const heroList = MODELS;
+let hi = 0, timer = 0, paused = reduce, inBrands = false;
+const space = createSpace($('#space'), heroList, {
+  reduce,
+  onFocus: (i) => label(i),
+  onPick: (i) => openSheet(heroList[i]),
 });
-function show(i, first = false) {
+const hero = space ? null : createShoe($('#hero-shoe'));
+document.documentElement.classList.toggle('has-space', !!space);
+if (space) space.bindStage($('#stage'));
+
+function label(i) {
   hi = (i + heroList.length) % heroList.length;
   const m = heroList[hi];
-  hero.set(m, { animate: !first && !reduce });
   $('#hero-brand').textContent = brandOf[m.brand].name;
   $('#hero-name').textContent = m.name;
   $('#hero-kind').textContent = m.kind;
   $('#hero-price').textContent = m.upcoming ? m.date : m.price;
-  dots.querySelectorAll('button').forEach((b, j) => b.setAttribute('aria-current', j === hi));
-  if (!inBrands) document.body.dataset.accent = m.brand;
+  if (!inBrands) setAccent(m.brand);
 }
-function restart() { clearInterval(timer); if (!paused) timer = setInterval(() => show(hi + 1), 3800); }
-$('#hero-prev').addEventListener('click', () => { show(hi - 1); restart(); });
-$('#hero-next').addEventListener('click', () => { show(hi + 1); restart(); });
+function show(i, first = false) {
+  hi = (i + heroList.length) % heroList.length;
+  if (space) space.goTo(hi); else hero.set(heroList[hi], { animate: !first && !reduce });
+  label(hi);
+}
+function restart() {
+  clearInterval(timer);
+  if (space) { space.setAuto(!paused); return; }
+  if (!paused) timer = setInterval(() => show(hi + 1), 3800);
+}
+$('#hero-prev').addEventListener('click', () => { show(hi - 1); });
+$('#hero-next').addEventListener('click', () => { show(hi + 1); });
+$('#hero-more').addEventListener('click', () => openSheet(heroList[hi]));
 const play = $('#hero-play');
 function setPaused(p) {
   paused = p; play.setAttribute('aria-pressed', p);
@@ -47,12 +57,13 @@ function setPaused(p) {
 }
 play.addEventListener('click', () => setPaused(!paused));
 setPaused(paused);
-$('.stage').addEventListener('pointerenter', () => clearInterval(timer));
-$('.stage').addEventListener('pointerleave', restart);
 document.addEventListener('visibilitychange', () => (document.hidden ? clearInterval(timer) : restart()));
-let inBrands = false;
 show(0, true);
-if (!reduce) $('#hero-shoe').classList.add('draw');
+
+function setAccent(brand) {
+  document.body.dataset.accent = brand;
+  if (space) space.setAccent(getComputedStyle(document.documentElement).getPropertyValue(`--${brand}`).trim());
+}
 
 /* ---------- ticker ---------- */
 const ticker = $('#ticker');
@@ -103,6 +114,14 @@ function card(m) {
   const more = el('button', 'card-more'); more.append(el('span', null, `Details for ${m.name}`));
   more.addEventListener('click', () => openSheet(m));
   li.append(art, body, more);
+  if (!reduce && matchMedia('(hover: hover)').matches) {
+    li.addEventListener('pointermove', (e) => {
+      const r = li.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+      li.style.setProperty('--rx', `${(-y * 10).toFixed(2)}deg`); li.style.setProperty('--ry', `${(x * 12).toFixed(2)}deg`);
+      li.style.setProperty('--gx', `${(x + 0.5) * 100}%`); li.style.setProperty('--gy', `${(y + 0.5) * 100}%`);
+    });
+    li.addEventListener('pointerleave', () => { li.style.setProperty('--rx', '0deg'); li.style.setProperty('--ry', '0deg'); });
+  }
   return li;
 }
 
@@ -144,11 +163,11 @@ function wireRail(track, prev, next, fill) {
 /* accent follows the brand you are reading */
 const io = new IntersectionObserver((entries) => {
   entries.forEach((en) => {
-    if (en.isIntersecting) { inBrands = true; document.body.dataset.accent = en.target.dataset.brand; }
+    if (en.isIntersecting) { inBrands = true; setAccent(en.target.dataset.brand); }
   });
 }, { rootMargin: '-45% 0px -45% 0px' });
 document.querySelectorAll('.brand').forEach((s) => io.observe(s));
-new IntersectionObserver(([en]) => { if (en.isIntersecting) { inBrands = false; document.body.dataset.accent = heroList[hi].brand; } }, { threshold: 0.5 }).observe($('.hero'));
+new IntersectionObserver(([en]) => { if (en.isIntersecting) { inBrands = false; setAccent(heroList[hi].brand); } }, { threshold: 0.5 }).observe($('.hero'));
 
 /* ---------- detail sheet ---------- */
 const sheet = $('#sheet');
@@ -215,7 +234,7 @@ form.addEventListener('change', () => {
   if (!best) return;
   $('#fit-shoe').classList.remove('ghost');
   fitShoe.set(best, { animate: !reduce });
-  document.body.dataset.accent = best.brand;
+  setAccent(best.brand);
   fitText.replaceChildren(
     el('span', 'fit-pick', `${brandOf[best.brand].name}, ${best.price}`),
     el('h3', null, best.name),
