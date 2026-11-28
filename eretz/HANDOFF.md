@@ -117,7 +117,6 @@ Measured here without a GPU: 84k vertices cost ~250 ms a frame, 21k ~67 ms.
 
 ```bash
 cd eretz && npx -y http-server -p 8111 -s -c-1 . &
-bash ../.claude/skills/build-app/scripts/audit.sh http://127.0.0.1:8111/ .
 python3 -I tools/contrast.py      # only if a colour changed
 ```
 

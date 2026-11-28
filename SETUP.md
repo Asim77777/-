@@ -1,34 +1,9 @@
-# Setting up `build-app` on your own machine
+# Setting up the design skills on your own machine
 
-The skill itself lives in this repo at `.claude/skills/build-app/`, so it is active
-for any Claude Code session opened on this repository. The companion skills are
-separate installs — this file is the verified command list.
+The companion skills are separate installs — this file is the verified command list.
 
 Every command below was run in this project and confirmed working, except where
 noted.
-
-## 1. The skill itself
-
-**In this repo** — nothing to do. It is already at `.claude/skills/build-app/` and
-Claude Code picks it up automatically.
-
-**Everywhere else** — copy it into your user-level skills folder so it is available
-in every project:
-
-```bash
-# from a clone of this repo
-mkdir -p ~/.claude/skills
-cp -r .claude/skills/build-app ~/.claude/skills/
-```
-
-Or straight from GitHub:
-
-```bash
-npx -y skills add Asim77777/- --skill build-app -a claude-code -g -y
-```
-
-Restart Claude Code afterwards. Check it loaded with `/skill` — `build-app` should
-be in the list.
 
 ## 2. Companion skills
 
@@ -106,13 +81,6 @@ claude plugin install superpowers@superpowers-marketplace
 > equivalents are `/plugin marketplace add obra/superpowers-marketplace` then
 > `/plugin install superpowers@superpowers-marketplace`.
 
-> **superpowers overlaps phase 1 of `build-app`.** It fires `brainstorming`
-> automatically before any build. `build-app` is written to hand it the brief rather
-> than interview you twice — see `references/11-companions.md`. Install it if you
-> want its engineering discipline (worktrees, written plans, TDD, review between
-> tasks) on app-sized work; skip it for one-page static sites, where the TDD loop is
-> overhead.
-
 ### claude-mem — on a real machine only
 
 ```bash
@@ -121,39 +89,9 @@ npx claude-mem install
 
 Not installed here: it needs a local runtime and a browser setup step, so it cannot
 survive an ephemeral cloud container. Where it is unavailable, `DESIGN.md`,
-`BRIEF.md` and `DESIGN/examples/` are the memory — which is most of why the skill
-has a phase 9.
+`BRIEF.md` and `DESIGN/examples/` are the memory.
 
-## 3. The scripts
-
-`build-app` ships two scripts. Both were tested in this repo.
-
-```bash
-# screenshots at 320/390/768/1440, plus a direction-flipped set, plus the
-# mechanical DOM checks (overflow, semantics, dead links, placeholder copy)
-node .claude/skills/build-app/scripts/shots.mjs http://localhost:3000 --both
-
-# everything available in one pass: shots + impeccable (source and rendered)
-# + lighthouse + greps for secrets, physical CSS and hard-coded values
-bash .claude/skills/build-app/scripts/audit.sh http://localhost:3000 src/
-```
-
-**`shots.mjs` needs Playwright.** It resolves a global or `NODE_PATH` install as well
-as a local `node_modules`, so it usually just works. If not:
-
-```bash
-npm i -D playwright && npx playwright install chromium
-```
-
-**Pass `audit.sh` a real http URL, not a file path.** impeccable's contrast and
-text-size rules and all of Lighthouse only run against a rendered page. On a file
-path they are silently skipped — which is the single easiest way to under-use the
-tool. Verified against a live server: the http run found 9 anti-patterns including
-three contrast failures that the file run did not see at all.
-
-Exit codes: `0` clean, `2` findings, `1` something could not be scanned.
-
-## 4. Quick check that it all landed
+## 3. Quick check that it all landed
 
 ```bash
 ls ~/.claude/skills            # expect frontend-design, ui-ux-pro-max, impeccable,
@@ -166,7 +104,7 @@ node -e "require.resolve('playwright')"
 Inside Claude Code, `/skill` lists everything that is actually loaded. A skill on
 disk that is not in that list usually needs a restart.
 
-## 5. Cloud sessions (claude.ai/code)
+## 4. Cloud sessions (claude.ai/code)
 
 A cloud container is wiped when the session ends, so anything installed into
 `~/.claude/skills` there is gone next time. Installing by hand each session is not
@@ -179,8 +117,6 @@ all projects.
 
 The script this repo was set up with is in `.claude/env-setup.sh`. It:
 
-- installs `build-app` from the repo checkout when present, otherwise clones this
-  public repo — so it works in sessions on other repositories too
 - installs frontend-design, emilkowalski's set, taste-skill, find-skills,
   task-observer and ui-ux-pro-max with the `npx` commands from section 2
 - installs impeccable by the manual clone, because its own installer's host is
@@ -213,17 +149,3 @@ bash /tmp/env-setup.sh
 ```
 
 Either way, restart or reload Claude Code afterwards so it picks the new skills up.
-
-## 6. Using it
-
-Just describe what you want built — `build-app` triggers on its own:
-
-> בנה לי אתר נחיתה לעסק שלי
->
-> build me a landing page for a bakery in Jerusalem
->
-> why does this page look AI-made?
-
-It will stop and ask before it writes code. That stop is the point of the whole
-thing; the videos this skill was distilled from all skip it, and that is why their
-output looks generated.
