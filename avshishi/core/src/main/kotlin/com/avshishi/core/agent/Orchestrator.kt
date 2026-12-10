@@ -41,6 +41,11 @@ data class TurnContext(
     val cloudConfigured: Boolean,
     val override: Target? = null,
     val local: LlmClient? = null,
+    /**
+     * The phone is locked, so whoever is speaking may not be the owner. Only general
+     * questions are answered, by the local model, without memories or history.
+     */
+    val locked: Boolean = false,
 )
 
 data class PendingAction(val action: ProposedAction, val decision: PolicyDecision.RequiresApproval)
@@ -73,7 +78,9 @@ class Orchestrator(
         val lang = LanguageDetector.detect(text)
         val s = settings()
         val policy = PolicyEngine(s.autoSaveMemories)
-        return when (val intent = IntentClassifier.classify(text)) {
+        val intent = IntentClassifier.classify(text)
+        if (ctx.locked) return handleLocked(text, intent, ctx, lang, s, policy)
+        return when (intent) {
             is Intent.Forbidden -> TurnResult(Replies.forbidden(lang, intent.target), lang, blocked = true)
             is Intent.Remember -> {
                 val action = ProposedAction.SaveMemory(intent.content, explicit = true)
@@ -94,6 +101,25 @@ class Orchestrator(
             Intent.MemoryQuery -> askModel(text, ctx, lang, s, policy, memoryLimit = 20)
             Intent.Chat -> askModel(text, ctx, lang, s, policy, memoryLimit = 8)
         }
+    }
+
+    private suspend fun handleLocked(
+        text: String,
+        intent: Intent,
+        ctx: TurnContext,
+        lang: Lang,
+        s: OrchestratorSettings,
+        policy: PolicyEngine,
+    ): TurnResult = when (intent) {
+        is Intent.Forbidden -> TurnResult(Replies.forbidden(lang, intent.target), lang, blocked = true)
+        Intent.Chat -> {
+            val general = ctx.copy(memories = emptyList(), history = emptyList(), override = Target.LOCAL, cloudConfigured = false)
+            val r = askModel(text, general, lang, s.copy(routerMode = RouterMode.LOCAL_ONLY), policy, memoryLimit = 0)
+            // Nothing personal is created from a locked phone, even as a proposal.
+            if (r.pending.isEmpty() && r.automatic.isEmpty()) r
+            else r.copy(reply = r.reply?.ifBlank { Replies.locked(lang) }, pending = emptyList(), automatic = emptyList())
+        }
+        else -> TurnResult(Replies.locked(lang), lang)
     }
 
     /** Runs an approved cloud request and returns the answer with any new proposals. */

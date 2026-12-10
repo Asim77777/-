@@ -83,4 +83,10 @@ object Replies {
         Lang.EN -> "The model returned no answer."
         Lang.FR -> "Le modèle n'a rien répondu."
     }
+
+    fun locked(lang: Lang) = when (lang) {
+        Lang.HE -> "הטלפון נעול. פתח אותו ואמור שוב."
+        Lang.EN -> "The phone is locked. Unlock it and ask again."
+        Lang.FR -> "Le téléphone est verrouillé. Déverrouillez-le et redemandez."
+    }
 }

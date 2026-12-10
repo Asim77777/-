@@ -36,7 +36,7 @@ jobs:
           curl -sSfL -o en.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/kws-models/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2
           echo "en archive: $(sha256sum en.tar.bz2)"
           tar xjf en.tar.bz2
-          cp sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01/* "$W/en/"
+          cp sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01/*.onnx sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01/*.txt sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01/bpe.model "$W/en/"; ls -la sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01
           HF=https://huggingface.co
           for f in bpe.model tokens.txt decoder-epoch-20-avg-2-chunk-16-left-64.onnx encoder-epoch-20-avg-2-chunk-16-left-64.int8.onnx joiner-epoch-20-avg-2-chunk-16-left-64.int8.onnx; do
             curl -sSfL -o "$W/fr/$f" "$HF/jguerrisi/sherpa-onnx-kws-zipformer-fr-3M-2026-08-08/resolve/main/$f"
