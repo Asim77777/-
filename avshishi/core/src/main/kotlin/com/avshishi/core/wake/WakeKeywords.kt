@@ -14,21 +14,28 @@ object WakeKeywords {
 
     /**
      * Token spellings of "Avshishi" for the bundled model, chosen by the CI check in
-     * tools/kws-eval. Calibration on the phone narrows them down to the ones that hear the owner.
+     * tools/kws-eval (synthetic Hebrew voice, 63 clips, 5.8 min of other speech).
+     * "OF SHE SHE" heard the most with the fewest false alarms. "AS SHE SHE" heard a little more
+     * but woke three times as often on other speech, so it is left out. The others never woke by
+     * mistake. Calibration on the phone narrows these down to the ones that hear the owner.
      */
     val DEFAULT_SPELLINGS: List<String> = listOf(
         "▁OF ▁SHE ▁SHE",
+        "▁HAVE ▁SHE ▁SHE",
+        "▁A V ▁SHE ▁SHE",
         "▁A V SH ISH I",
-        "▁A V ▁S H I ▁S H I",
-        "▁A VE ▁SHE ▁SHE",
     )
 
+    /** Boost 3 heard no more than 2 in the CI check, and woke by mistake more often. */
     const val DEFAULT_BOOST = 2f
 
-    /** Detection thresholds from strict (level 1) to most sensitive. */
-    val THRESHOLDS: List<Float> = listOf(0.35f, 0.25f, 0.15f, 0.08f, 0.05f)
+    /**
+     * Detection thresholds from strict (level 1) to most sensitive. In the CI check, 0.08 heard
+     * almost as much as the most sensitive setting without more false alarms.
+     */
+    val THRESHOLDS: List<Float> = listOf(0.25f, 0.18f, 0.12f, 0.08f, 0.04f)
     val LEVELS: Int get() = THRESHOLDS.size
-    const val DEFAULT_THRESHOLD = 0.15f
+    const val DEFAULT_THRESHOLD = 0.08f
 
     fun thresholdFor(level: Int): Float = THRESHOLDS[(level - 1).coerceIn(0, THRESHOLDS.lastIndex)]
 
