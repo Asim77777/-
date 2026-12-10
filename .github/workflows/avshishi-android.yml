@@ -94,7 +94,7 @@ jobs:
           APK=app/build/outputs/apk/release/app-release.apk
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "$APK" | tee "$RUNNER_TEMP/certs.txt"
           SUFFIX=""
-          [ "${{ steps.signing.outputs.mode }}" = "test" ] && SUFFIX="-test"
+          if [ "${{ steps.signing.outputs.mode }}" = "test" ]; then SUFFIX="-test"; fi
           OUT="$RUNNER_TEMP/avshishi-0.1.${VERSION_CODE}${SUFFIX}.apk"
           cp "$APK" "$OUT"
           echo "path=$OUT" >> "$GITHUB_OUTPUT"
@@ -128,7 +128,7 @@ jobs:
             echo "טביעת האצבע של מפתח החתימה: \`${{ steps.apk.outputs.cert }}\`"
           } > "$NOTES"
           # A re-run of the same run (e.g. after the secret was added) replaces its own release.
-          gh release view "$TAG" > /dev/null 2>&1 && gh release delete "$TAG" --yes --cleanup-tag
+          if gh release view "$TAG" > /dev/null 2>&1; then gh release delete "$TAG" --yes --cleanup-tag; fi
           gh release create "$TAG" "${{ steps.apk.outputs.path }}" \
             --target "$(git rev-parse HEAD)" \
             --title "אבשישי 0.1.${VERSION_CODE}" \
@@ -142,5 +142,5 @@ jobs:
           gh release list --limit 100 --json tagName,createdAt \
             --jq '[.[] | select(.tagName | startswith("avshishi-v"))] | sort_by(.createdAt) | reverse | .[5:] | .[].tagName' |
           while read -r tag; do
-            [ -n "$tag" ] && gh release delete "$tag" --yes --cleanup-tag
+            if [ -n "$tag" ]; then gh release delete "$tag" --yes --cleanup-tag; fi
           done
