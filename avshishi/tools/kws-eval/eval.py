@@ -48,6 +48,8 @@ def mms_tts(model_path, config_path):
     cfg = json.load(open(config_path, encoding="utf-8"))
     ids_map = cfg["phoneme_id_map"]
     blank = ids_map[cfg["blank"]]
+    tts_sr = int(cfg.get("audio", {}).get("sample_rate", cfg.get("sample_rate", SR)))
+    print("TTS sample rate:", tts_sr)
     sess = ort.InferenceSession(model_path, providers=["CPUExecutionProvider"])
     inputs = [i.name for i in sess.get_inputs()]
     print("TTS inputs:", [(i.name, i.shape, i.type) for i in sess.get_inputs()])
@@ -60,16 +62,27 @@ def mms_tts(model_path, config_path):
         feed = {}
         arr = np.array([ids], dtype=np.int64)
         for name in inputs:
-            if name in ("input_ids", "input", "text"):
+            if name in ("input_ids", "input", "text", "x"):
                 feed[name] = arr
             elif name == "attention_mask":
                 feed[name] = np.ones_like(arr)
-            elif name in ("input_lengths", "text_lengths"):
+            elif name in ("input_lengths", "text_lengths", "x_length"):
                 feed[name] = np.array([arr.shape[1]], dtype=np.int64)
             elif name == "scales":
                 feed[name] = np.array([0.667, 1.0, 0.8], dtype=np.float32)
-        out = sess.run(None, feed)[0]
-        return np.asarray(out, dtype=np.float32).reshape(-1)
+            elif name == "noise_scale":
+                feed[name] = np.array([0.667], dtype=np.float32)
+            elif name == "length_scale":
+                feed[name] = np.array([1.0], dtype=np.float32)
+            elif name == "noise_scale_w":
+                feed[name] = np.array([0.8], dtype=np.float32)
+        missing = [n for n in inputs if n not in feed]
+        if missing:
+            raise SystemExit(f"TTS input not understood: {missing}")
+        out = np.asarray(sess.run(None, feed)[0], dtype=np.float32).reshape(-1)
+        if tts_sr != SR:
+            out = np.interp(np.linspace(0, len(out) - 1, int(len(out) * SR / tts_sr)), np.arange(len(out)), out).astype(np.float32)
+        return out
 
     return say
 
