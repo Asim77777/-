@@ -27,7 +27,7 @@ jobs:
           python-version: '3.12'
 
       - name: Python packages
-        run: pip install --quiet sherpa-onnx==2.0.4 onnxruntime numpy sentencepiece
+        run: pip install --quiet sherpa-onnx==2.0.4 onnxruntime numpy sentencepiece pypinyin
 
       - name: Models
         run: |
