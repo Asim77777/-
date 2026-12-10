@@ -5,6 +5,7 @@ on:
     branches: ['claude/**', 'main']
     paths:
       - 'avshishi/**'
+      - '!avshishi/tools/**'
       - '.github/workflows/avshishi-android.yml'
   workflow_dispatch:
 

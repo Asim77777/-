@@ -1,0 +1,58 @@
+name: Avshishi wake-word check
+
+# Measures how well candidate on-device models catch "אבשישי" on synthetic speech, and how often
+# they fire on other Hebrew speech. Informational: it guides the choice of model and settings.
+on:
+  push:
+    branches: ['claude/**', 'main']
+    paths:
+      - 'avshishi/tools/kws-eval/**'
+      - '.github/workflows/avshishi-kws-eval.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      W: ${{ github.workspace }}/kws-work
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Python packages
+        run: pip install --quiet sherpa-onnx==2.0.4 onnxruntime numpy sentencepiece
+
+      - name: Models
+        run: |
+          mkdir -p "$W/en" "$W/fr" "$W/tts" "$W/dl"
+          cd "$W/dl"
+          curl -sSfL -o en.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/kws-models/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2
+          echo "en archive: $(sha256sum en.tar.bz2)"
+          tar xjf en.tar.bz2
+          cp sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01/* "$W/en/"
+          HF=https://huggingface.co
+          for f in bpe.model tokens.txt decoder-epoch-20-avg-2-chunk-16-left-64.onnx encoder-epoch-20-avg-2-chunk-16-left-64.int8.onnx joiner-epoch-20-avg-2-chunk-16-left-64.int8.onnx; do
+            curl -sSfL -o "$W/fr/$f" "$HF/jguerrisi/sherpa-onnx-kws-zipformer-fr-3M-2026-08-08/resolve/main/$f"
+          done
+          for f in model.onnx config.json; do
+            curl -sSfL -o "$W/tts/$f" "$HF/Phoonnx/vits-he_il-mms-graphemes/resolve/main/$f"
+          done
+          echo "--- checksums"
+          (cd "$W" && sha256sum en/* fr/* | sed 's/^/  /')
+          ls -la "$W/en"
+
+      - name: Android library package
+        run: |
+          curl -sSfL -o "$W/dl/sherpa.aar" https://huggingface.co/csukuangfj2/sherpa-onnx-libs/resolve/main/android/aar/sherpa-onnx-2.0.4.aar
+          echo "e1e4798f2b6cec28d3c28ee40cc01832f67549a423894b86bd3d117821d02f1b  $W/dl/sherpa.aar" | sha256sum -c
+          unzip -l "$W/dl/sherpa.aar" | grep -E "arm64-v8a|classes.jar|AndroidManifest"
+
+      - name: Evaluate
+        run: python avshishi/tools/kws-eval/eval.py "$W"
