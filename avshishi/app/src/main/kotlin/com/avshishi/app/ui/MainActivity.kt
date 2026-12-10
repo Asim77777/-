@@ -37,7 +37,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -65,6 +67,10 @@ import com.avshishi.app.ui.tasks.TasksScreen
 import com.avshishi.app.ui.tasks.TasksViewModel
 import com.avshishi.app.ui.theme.AvColors
 import com.avshishi.app.ui.theme.AvshishiTheme
+import com.avshishi.app.voice.WakeWordService
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 class MainActivity : FragmentActivity() {
     /** > 0 when the tile, the shortcut or the assist gesture asked to start listening; reset once handled. */
@@ -113,6 +119,13 @@ class MainActivity : FragmentActivity() {
         super.onStart()
         if (backgroundSince > 0 && SystemClock.elapsedRealtime() - backgroundSince > LOCK_AFTER_MS) unlocked = false
         backgroundSince = 0
+        // Android lets an app open the microphone in the background only if it started while the app
+        // was on screen: this is where the wake word (re)starts, e.g. after a restart of the phone.
+        val c = (application as AvshishiApp).container()
+        lifecycleScope.launch {
+            val s = c.settings.filterNotNull().first()
+            if (s.wakeWordEnabled && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) WakeWordService.start(this@MainActivity)
+        }
     }
 
     override fun onStop() {

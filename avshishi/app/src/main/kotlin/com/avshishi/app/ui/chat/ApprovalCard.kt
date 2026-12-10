@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.avshishi.app.ActionExecutor
+import com.avshishi.app.ApprovalCardModel
 import com.avshishi.app.ui.Format
 import com.avshishi.app.ui.tasks.TaskDraft
 import com.avshishi.app.ui.tasks.TaskEditorDialog

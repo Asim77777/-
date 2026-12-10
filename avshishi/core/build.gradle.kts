@@ -20,3 +20,10 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
 }
+
+// BundledModelTest reads the wake-word model's tokens.txt when it has been downloaded
+// (tools/sherpa/fetch.sh); CI sets AVSHISHI_REQUIRE_SHERPA=1 to make it mandatory.
+tasks.test {
+    inputs.property("requireSherpa", providers.environmentVariable("AVSHISHI_REQUIRE_SHERPA").orElse(""))
+    inputs.files(rootProject.file("third_party/sherpa/assets/kws/tokens.txt")).withPropertyName("kwsTokens").optional()
+}

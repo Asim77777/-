@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.avshishi.core.lang.Lang
 import com.avshishi.core.router.RouterMode
+import com.avshishi.core.wake.WakeKeywords
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -36,6 +37,12 @@ data class AppSettings(
     val verifiedModelId: String? = null,
     val geminiModel: String = "",
     val downloadOverMobileData: Boolean = false,
+    /** Listen for "אבשישי" in the background (a foreground service with the microphone). */
+    val wakeWordEnabled: Boolean = false,
+    /** Token spellings chosen by calibration; empty = the built-in defaults. */
+    val wakeSpellings: List<String> = emptyList(),
+    val wakeThreshold: Float = WakeKeywords.DEFAULT_THRESHOLD,
+    val wakeCalibrated: Boolean = false,
 )
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
@@ -61,6 +68,10 @@ class SettingsRepository(private val context: Context) {
         val verified = stringPreferencesKey("verified_model_id")
         val geminiModel = stringPreferencesKey("gemini_model")
         val mobileData = booleanPreferencesKey("download_mobile_data")
+        val wake = booleanPreferencesKey("wake_word_enabled")
+        val wakeSpellings = stringPreferencesKey("wake_spellings")
+        val wakeThreshold = floatPreferencesKey("wake_threshold")
+        val wakeCalibrated = booleanPreferencesKey("wake_calibrated")
     }
 
     val flow: Flow<AppSettings> = context.dataStore.data.map { p -> p.toSettings() }
@@ -85,6 +96,10 @@ class SettingsRepository(private val context: Context) {
         verifiedModelId = this[K.verified],
         geminiModel = this[K.geminiModel] ?: "",
         downloadOverMobileData = this[K.mobileData] ?: false,
+        wakeWordEnabled = this[K.wake] ?: false,
+        wakeSpellings = this[K.wakeSpellings]?.let(WakeKeywords::decode).orEmpty(),
+        wakeThreshold = this[K.wakeThreshold] ?: WakeKeywords.DEFAULT_THRESHOLD,
+        wakeCalibrated = this[K.wakeCalibrated] ?: false,
     )
 
     suspend fun update(transform: (AppSettings) -> AppSettings) {
@@ -109,6 +124,10 @@ class SettingsRepository(private val context: Context) {
             s.verifiedModelId?.let { p[K.verified] = it } ?: p.remove(K.verified)
             p[K.geminiModel] = s.geminiModel
             p[K.mobileData] = s.downloadOverMobileData
+            p[K.wake] = s.wakeWordEnabled
+            p[K.wakeSpellings] = WakeKeywords.encode(s.wakeSpellings)
+            p[K.wakeThreshold] = s.wakeThreshold
+            p[K.wakeCalibrated] = s.wakeCalibrated
         }
     }
 
@@ -122,6 +141,7 @@ class SettingsRepository(private val context: Context) {
         "tts_rate" to s.ttsRate.toString(),
         "listen_lang" to s.listenLang.name,
         "app_lock" to s.appLockEnabled.toString(),
+        "wake_threshold" to s.wakeThreshold.toString(),
     )
 
     fun fromBackupMap(base: AppSettings, m: Map<String, String>): AppSettings = base.copy(
@@ -133,5 +153,6 @@ class SettingsRepository(private val context: Context) {
         ttsRate = m["tts_rate"]?.toFloatOrNull() ?: base.ttsRate,
         listenLang = m["listen_lang"]?.let { runCatching { Lang.valueOf(it) }.getOrNull() } ?: base.listenLang,
         appLockEnabled = m["app_lock"]?.toBooleanStrictOrNull() ?: base.appLockEnabled,
+        wakeThreshold = m["wake_threshold"]?.toFloatOrNull()?.takeIf { it in 0.01f..0.9f } ?: base.wakeThreshold,
     )
 }

@@ -61,4 +61,27 @@ class WakeCalibrationTest {
         r as CalibrationOutcome.Chosen
         assertEquals(listOf("▁AV SHI SHI"), r.spellings)
     }
+
+    @Test fun aSpellingLearnedFromARecordingDoesNotCountForThatRecording() {
+        val candidates = all + "▁OF SHE SHE"
+        // spelling 3 was learned from clip 0 and only fires there: it proves nothing
+        val r = WakeCalibration.choose(
+            candidates,
+            listOf(run(0.25f, 0, setOf(3), setOf(0), setOf(0), emptySet())),
+            origins = mapOf(3 to 0),
+        )
+        assertEquals(CalibrationOutcome.Failed(CalibrationProblem.NOT_DETECTED), r)
+    }
+
+    @Test fun aLearnedSpellingThatHearsTheOtherRecordingsIsKept() {
+        val candidates = all + "▁OF SHE SHE"
+        val r = WakeCalibration.choose(
+            candidates,
+            listOf(run(0.25f, 0, setOf(3, 0), setOf(3), setOf(3), setOf(3))),
+            origins = mapOf(3 to 0),
+        )
+        r as CalibrationOutcome.Chosen
+        assertEquals(4, r.caught)
+        assertEquals(listOf("▁AV SHI SHI", "▁OF SHE SHE"), r.spellings)
+    }
 }

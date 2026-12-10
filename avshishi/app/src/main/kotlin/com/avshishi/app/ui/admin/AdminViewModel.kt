@@ -10,10 +10,24 @@ import com.avshishi.app.data.AppSettings
 import com.avshishi.app.data.AuditOutcome
 import com.avshishi.app.data.AuditType
 import com.avshishi.app.data.LocalBackend
+import android.content.Context
+import com.avshishi.app.voice.AudioCapture
+import com.avshishi.app.voice.KeywordSpotterEngine
+import com.avshishi.app.voice.MicUser
 import com.avshishi.app.voice.VoiceOption
+import com.avshishi.app.voice.WakeEngineException
+import com.avshishi.app.voice.WakeUnavailable
+import com.avshishi.app.voice.WakeWordService
 import com.avshishi.core.backup.BackupException
 import com.avshishi.core.lang.Lang
+import com.avshishi.core.wake.CalibrationOutcome
+import com.avshishi.core.wake.CalibrationProblem
+import com.avshishi.core.wake.WakeKeywords
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -135,6 +149,93 @@ class AdminViewModel(private val c: AppContainer) : ViewModel() {
         viewModelScope.launch { c.audit.log(AuditType.VOICE, "בקשת הורדת חבילת זיהוי דיבור: ${lang.bcp47}", AuditOutcome.APPROVED) }
     }
 
+    // --- Wake word ---
+    val wakeStatus = WakeWordService.status
+    val wakeLastHeard = WakeWordService.lastDetection
+    val wakeIncluded: Boolean by lazy { KeywordSpotterEngine(c.appContext).included }
+
+    fun setWakeWord(enabled: Boolean, context: Context) {
+        update("מילת הפעלה \"אבשישי\": ${if (enabled) "פעילה" else "כבויה"}") { it.copy(wakeWordEnabled = enabled) }
+        if (enabled) WakeWordService.start(context) else WakeWordService.stop(context)
+    }
+
+    fun setWakeLevel(level: Int) =
+        update("רגישות מילת ההפעלה: $level מתוך ${WakeKeywords.LEVELS}") { it.copy(wakeThreshold = WakeKeywords.thresholdFor(level)) }
+
+    fun resetWakeCalibration() = update("כיול מילת ההפעלה אופס לברירת המחדל") {
+        it.copy(wakeSpellings = emptyList(), wakeThreshold = WakeKeywords.DEFAULT_THRESHOLD, wakeCalibrated = false)
+    }
+
+    private val _calibration = MutableStateFlow<CalibrationUi>(CalibrationUi.Idle)
+    val calibration: StateFlow<CalibrationUi> = _calibration.asStateFlow()
+    private var calibrationJob: Job? = null
+
+    /**
+     * Four recordings of "אבשישי" and ten seconds of ordinary speech, examined on the phone and
+     * then dropped: only the chosen spellings and sensitivity are kept.
+     */
+    fun startCalibration() {
+        if (calibrationJob?.isActive == true) return
+        calibrationJob = viewModelScope.launch {
+            val ctx = c.appContext
+            c.speaker.stop()
+            c.arbiter.set(MicUser.CALIBRATION, true)
+            try {
+                delay(400) // the wake-word service lets go of the microphone
+                val clips = mutableListOf<FloatArray>()
+                for (i in 1..WAKE_CLIPS) {
+                    _calibration.value = CalibrationUi.GetReady(i)
+                    delay(1_200)
+                    _calibration.value = CalibrationUi.SayWord(i)
+                    clips += AudioCapture.recordFor(ctx, 2.5f) ?: return@launch fail("המיקרופון לא זמין. בדוק את ההרשאה ושאין שיחה פעילה.")
+                }
+                _calibration.value = CalibrationUi.SpeakNormally
+                val speech = AudioCapture.recordFor(ctx, 10f) ?: return@launch fail("המיקרופון לא זמין.")
+                _calibration.value = CalibrationUi.Analyzing
+                val outcome = withContext(Dispatchers.Default) { KeywordSpotterEngine(ctx).calibrate(clips, speech) }
+                clips.clear()
+                when (outcome) {
+                    is CalibrationOutcome.Chosen -> {
+                        c.settingsRepo.update {
+                            it.copy(wakeSpellings = outcome.spellings, wakeThreshold = outcome.threshold, wakeCalibrated = true)
+                        }
+                        c.audit.log(
+                            AuditType.VOICE,
+                            "כיול מילת ההפעלה: ${outcome.caught} מתוך ${outcome.of}, רגישות ${WakeKeywords.levelFor(outcome.threshold)}",
+                            AuditOutcome.APPROVED,
+                        )
+                        _calibration.value = CalibrationUi.Done(outcome.caught, outcome.of, WakeKeywords.levelFor(outcome.threshold))
+                    }
+                    is CalibrationOutcome.Failed -> fail(
+                        when (outcome.problem) {
+                            CalibrationProblem.NOT_DETECTED ->
+                                "המנוע לא זיהה את \"אבשישי\" מספיק פעמים בקול שלך. נסה שוב במקום שקט, ואמור את המילה ברור ובקצב רגיל. ההגדרות הקודמות נשארו."
+                            CalibrationProblem.FALSE_ALARMS ->
+                                "המנוע זיהה את המילה גם בדיבור רגיל, בלי שאמרת אותה. ההגדרות הקודמות נשארו. אפשר לנסות שוב או להוריד את הרגישות."
+                        },
+                    )
+                }
+            } catch (e: WakeEngineException) {
+                fail(
+                    when (e.reason) {
+                        WakeUnavailable.NOT_INCLUDED -> "בגרסה הזו אין את רכיב מילת ההפעלה."
+                        WakeUnavailable.NATIVE_FAILED -> "רכיב מילת ההפעלה לא נטען בטלפון הזה."
+                        WakeUnavailable.NO_SPELLINGS -> "תקלה במודל מילת ההפעלה."
+                    },
+                )
+            } finally {
+                c.arbiter.set(MicUser.CALIBRATION, false)
+            }
+        }
+    }
+
+    private fun fail(text: String) { _calibration.value = CalibrationUi.Failed(text) }
+
+    fun closeCalibration() {
+        calibrationJob?.cancel()
+        _calibration.value = CalibrationUi.Idle
+    }
+
     // --- Backup ---
     fun export(uri: Uri, password: CharArray) = viewModelScope.launch {
         _busy.value = true
@@ -175,10 +276,22 @@ class AdminViewModel(private val c: AppContainer) : ViewModel() {
     fun logSecurity(text: String) = viewModelScope.launch { c.audit.log(AuditType.SECURITY, text, AuditOutcome.APPROVED) }
 
     companion object {
+        const val WAKE_CLIPS = 4
+
         fun backendLabel(b: LocalBackend) = when (b) {
             LocalBackend.AUTO -> "אוטומטי"
             LocalBackend.GPU -> "GPU"
             LocalBackend.CPU -> "מעבד (CPU)"
         }
     }
+}
+
+sealed interface CalibrationUi {
+    data object Idle : CalibrationUi
+    data class GetReady(val n: Int) : CalibrationUi
+    data class SayWord(val n: Int) : CalibrationUi
+    data object SpeakNormally : CalibrationUi
+    data object Analyzing : CalibrationUi
+    data class Done(val caught: Int, val of: Int, val level: Int) : CalibrationUi
+    data class Failed(val text: String) : CalibrationUi
 }

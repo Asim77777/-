@@ -9,6 +9,16 @@ val versionCodeFromCi = (System.getenv("AVSHISHI_VERSION_CODE") ?: "1").toInt()
 val keystorePath: String? = System.getenv("AVSHISHI_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
 val keystorePassword: String? = System.getenv("AVSHISHI_KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() }
 
+// Wake word: native sherpa-onnx libraries and the keyword model, fetched with pinned SHA-256 by
+// tools/sherpa/fetch.sh (in CI). A local build without them still compiles; the app then says the
+// wake word is unavailable. CI sets AVSHISHI_REQUIRE_SHERPA=1 so a release can never ship without them.
+val sherpaDir = rootProject.file("third_party/sherpa")
+val sherpaPresent = sherpaDir.resolve("jniLibs/arm64-v8a/libsherpa-onnx-jni.so").isFile &&
+    sherpaDir.resolve("assets/kws/encoder.onnx").isFile && sherpaDir.resolve("assets/kws/tokens.txt").isFile
+if (System.getenv("AVSHISHI_REQUIRE_SHERPA") == "1" && !sherpaPresent) {
+    throw GradleException("Wake-word files are missing: run tools/sherpa/fetch.sh first")
+}
+
 android {
     namespace = "com.avshishi.app"
     compileSdk {
@@ -20,7 +30,7 @@ android {
         minSdk = 31
         targetSdk = 36
         versionCode = versionCodeFromCi
-        versionName = "0.1.$versionCodeFromCi"
+        versionName = "0.2.$versionCodeFromCi"
         ndk { abiFilters += "arm64-v8a" }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -61,6 +71,13 @@ android {
     }
 
     testOptions { unitTests.isIncludeAndroidResources = true }
+
+    sourceSets {
+        getByName("main") {
+            jniLibs.srcDir(sherpaDir.resolve("jniLibs"))
+            assets.srcDir(sherpaDir.resolve("assets"))
+        }
+    }
 }
 
 dependencies {

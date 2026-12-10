@@ -49,10 +49,10 @@ fun PermissionRows() {
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { tick++ }
     key(tick) { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PermissionRow(
-            "מיקרופון", "כדי לדבר עם אבשישי. מאזין רק כשלחצת על המיקרופון.", Perms.mic(context),
+            "מיקרופון", "כדי לדבר עם אבשישי: כשלחצת על המיקרופון, או ברקע אם הפעלת את מילת ההפעלה \"אבשישי\".", Perms.mic(context),
         ) { launcher.launch(Manifest.permission.RECORD_AUDIO) }
         PermissionRow(
-            "התראות", "כדי להציג תזכורות.", Perms.notifications(context),
+            "התראות", "כדי להציג תזכורות, אישורים לפעולות ממילת ההפעלה, ואת ההתראה הקבועה של ההאזנה.", Perms.notifications(context),
         ) { if (Build.VERSION.SDK_INT >= 33) launcher.launch(Manifest.permission.POST_NOTIFICATIONS) }
         PermissionRow(
             "תזכורות בזמן מדויק", "בלי זה התזכורת עלולה להגיע באיחור של כמה דקות.", Perms.exactAlarms(context),

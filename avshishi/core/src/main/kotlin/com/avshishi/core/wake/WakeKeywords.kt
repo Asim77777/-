@@ -17,9 +17,10 @@ object WakeKeywords {
      * tools/kws-eval. Calibration on the phone narrows them down to the ones that hear the owner.
      */
     val DEFAULT_SPELLINGS: List<String> = listOf(
-        "▁A V SH I SH I",
-        "▁AB SH I SH I",
-        "▁OF SH E SH E",
+        "▁OF ▁SHE ▁SHE",
+        "▁A V SH ISH I",
+        "▁A V ▁S H I ▁S H I",
+        "▁A VE ▁SHE ▁SHE",
     )
 
     const val DEFAULT_BOOST = 2f
@@ -60,6 +61,20 @@ object WakeKeywords {
 
     fun spellingIndex(tag: String): Int? =
         tag.takeIf { it.startsWith(CALIBRATION_TAG) }?.drop(CALIBRATION_TAG.length)?.toIntOrNull()
+
+    /** Fewer tokens than this fire on ordinary speech; more means the recording held more than one word. */
+    const val MIN_TOKENS = 3
+    const val MAX_TOKENS = 12
+
+    /**
+     * What the model heard when the owner said "אבשישי", as a spelling of its own tokens.
+     * Null when it is too short or too long to be the word, or holds an unknown token.
+     */
+    fun fromTranscript(tokens: List<String>, vocabulary: Set<String>): String? {
+        val t = tokens.map(String::trim).filter(String::isNotEmpty)
+        if (t.size !in MIN_TOKENS..MAX_TOKENS) return null
+        return t.joinToString(" ").takeIf { usable(listOf(it), vocabulary).isNotEmpty() }
+    }
 
     fun encode(spellings: List<String>): String = spellings.joinToString("\n")
     fun decode(stored: String): List<String> = stored.split('\n').map(String::trim).filter(String::isNotEmpty)

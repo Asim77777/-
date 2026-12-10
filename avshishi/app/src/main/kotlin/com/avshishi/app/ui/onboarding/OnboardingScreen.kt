@@ -32,9 +32,10 @@ import com.avshishi.app.ui.admin.CloudSection
 import com.avshishi.app.ui.admin.LocalModelSection
 import com.avshishi.app.ui.admin.MessageDialog
 import com.avshishi.app.ui.admin.PermissionRows
+import com.avshishi.app.ui.admin.WakeWordSection
 import com.avshishi.app.ui.theme.AvColors
 
-private const val STEPS = 5
+private const val STEPS = 6
 
 @Composable
 fun OnboardingScreen(vm: AdminViewModel, onDone: () -> Unit) {
@@ -80,9 +81,18 @@ fun OnboardingScreen(vm: AdminViewModel, onDone: () -> Unit) {
                         )
                         CloudSection(vm, s)
                     }
+                    4 -> {
+                        Text("מילת הפעלה (לא חובה)", style = MaterialTheme.typography.headlineSmall)
+                        Text(
+                            "אפשר לומר \"אבשישי\" גם כשהאפליקציה סגורה. אבשישי יקשיב ברקע, יענה בקול, ויציג התראה קבועה. אפשר לדלג ולהפעיל אחר כך בקול ודיבור.",
+                            color = AvColors.TextDim,
+                        )
+                        WakeWordSection(vm, s)
+                    }
                     else -> {
                         Text("מוכן.", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = AvColors.Accent)
                         SectionCard("נסה לומר") {
+                            if (s.wakeWordEnabled) Text("\"אבשישי\" ואחרי הצליל: \"מה השעה?\"")
                             Text("\"תזכיר לי מחר ב-9 להתקשר לרופא\"")
                             Text("\"תזכור שאני מעדיף פגישות בבוקר\"")
                             Text("\"מה אתה זוכר עליי?\"")
@@ -97,7 +107,7 @@ fun OnboardingScreen(vm: AdminViewModel, onDone: () -> Unit) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 if (step > 0) TextButton(onClick = { step-- }) { Text("חזרה") } else Spacer(Modifier)
                 if (step < STEPS - 1) Row {
-                    if (step == 2 || step == 3) TextButton(onClick = { step++ }) { Text("דלג") }
+                    if (step in 2..4) TextButton(onClick = { step++ }) { Text("דלג") }
                     Button(onClick = { step++ }) { Text("המשך") }
                 } else Button(onClick = onDone) { Text("בוא נתחיל") }
             }

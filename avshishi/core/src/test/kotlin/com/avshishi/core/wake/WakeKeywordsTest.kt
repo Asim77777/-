@@ -56,4 +56,17 @@ class WakeKeywordsTest {
         assertFalse(WakeKeywords.DEFAULT_SPELLINGS.any { it.contains('/') || it.contains('\n') })
         assertTrue(WakeKeywords.DEFAULT_THRESHOLD in WakeKeywords.THRESHOLDS)
     }
+
+    @Test fun aTranscriptBecomesASpellingWhenItIsLongEnoughAndKnown() {
+        assertEquals("▁OF SHE SHE", WakeKeywords.fromTranscript(listOf("▁OF", "SHE", "SHE"), vocab))
+        // too short: one or two tokens fire on ordinary speech
+        assertEquals(null, WakeKeywords.fromTranscript(listOf("▁OF", "SHE"), vocab))
+        assertEquals(null, WakeKeywords.fromTranscript(emptyList(), vocab))
+        // unknown token
+        assertEquals(null, WakeKeywords.fromTranscript(listOf("▁OF", "CHI", "CHI"), vocab))
+        // spaces around tokens are ignored, empty tokens dropped
+        assertEquals("▁AV SHI SHI", WakeKeywords.fromTranscript(listOf(" ▁AV", "", "SHI ", "SHI"), vocab))
+        // far too long to be one word: the recording held more than "אבשישי"
+        assertEquals(null, WakeKeywords.fromTranscript(List(13) { "SHI" }, vocab))
+    }
 }

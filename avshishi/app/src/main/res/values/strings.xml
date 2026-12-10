@@ -6,4 +6,8 @@
     <string name="shortcut_listen_long">פתח את אבשישי מוכן להאזנה</string>
     <string name="channel_reminders">תזכורות</string>
     <string name="channel_reminders_desc">תזכורות למשימות שאישרת</string>
+    <string name="channel_approvals">אישורים</string>
+    <string name="channel_approvals_desc">פעולות שאבשישי הכין אחרי בקשה קולית, ומחכות לאישור שלך</string>
+    <string name="channel_wake">מילת הפעלה</string>
+    <string name="channel_wake_desc">ההתראה הקבועה שמראה שאבשישי מקשיב למילה "אבשישי"</string>
 </resources>

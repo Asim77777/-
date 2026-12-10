@@ -6,6 +6,7 @@ on:
     paths:
       - 'avshishi/**'
       - '!avshishi/tools/**'
+      - 'avshishi/tools/sherpa/**'
       - '.github/workflows/avshishi-android.yml'
   workflow_dispatch:
 
@@ -25,6 +26,7 @@ jobs:
         working-directory: avshishi
     env:
       VERSION_CODE: ${{ github.run_number }}
+      VERSION_NAME: 0.2.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v5
 
@@ -41,7 +43,13 @@ jobs:
       - name: Android SDK platform
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;37.0.0" > /dev/null
 
+      # The wake word's native libraries and model, each checked against a pinned SHA-256.
+      - name: Wake-word files
+        run: bash tools/sherpa/fetch.sh
+
       - name: Unit tests
+        env:
+          AVSHISHI_REQUIRE_SHERPA: '1'
         run: ./gradlew :core:test :app:testDebugUnitTest --no-daemon --stacktrace
 
       # The signing key is made from a password only the owner knows (the AVSHISHI_KEYSTORE_PASSWORD
@@ -87,6 +95,7 @@ jobs:
           AVSHISHI_KEYSTORE_FILE: ${{ steps.signing.outputs.keystore }}
           AVSHISHI_KEYSTORE_PASSWORD: ${{ steps.signing.outputs.mode == 'release' && secrets.AVSHISHI_KEYSTORE_PASSWORD || '' }}
           AVSHISHI_VERSION_CODE: ${{ github.run_number }}
+          AVSHISHI_REQUIRE_SHERPA: '1'
         run: ./gradlew :app:assembleRelease --no-daemon --stacktrace
 
       - name: Verify signature
@@ -94,35 +103,63 @@ jobs:
         run: |
           APK=app/build/outputs/apk/release/app-release.apk
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "$APK" | tee "$RUNNER_TEMP/certs.txt"
+          # The wake word must be inside: native code for arm64 and the model.
+          unzip -l "$APK" > "$RUNNER_TEMP/contents.txt"
+          for f in lib/arm64-v8a/libsherpa-onnx-jni.so lib/arm64-v8a/libonnxruntime.so \
+                   assets/kws/encoder.onnx assets/kws/decoder.onnx assets/kws/joiner.onnx assets/kws/tokens.txt; do
+            if ! grep -q " $f\$" "$RUNNER_TEMP/contents.txt"; then
+              echo "::error::$f is missing from the APK"
+              exit 1
+            fi
+          done
+          "$ANDROID_HOME/build-tools/37.0.0/aapt2" dump permissions "$APK" | grep -E "MICROPHONE|FOREGROUND_SERVICE|RECORD_AUDIO"
           SUFFIX=""
           if [ "${{ steps.signing.outputs.mode }}" = "test" ]; then SUFFIX="-test"; fi
-          OUT="$RUNNER_TEMP/avshishi-0.1.${VERSION_CODE}${SUFFIX}.apk"
+          OUT="$RUNNER_TEMP/avshishi-${VERSION_NAME}${SUFFIX}.apk"
           cp "$APK" "$OUT"
           echo "path=$OUT" >> "$GITHUB_OUTPUT"
           echo "size=$(du -h "$OUT" | cut -f1)" >> "$GITHUB_OUTPUT"
           echo "sha256=$(sha256sum "$OUT" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
           echo "cert=$(grep -m1 'SHA-256 digest' "$RUNNER_TEMP/certs.txt" | awk '{print $NF}')" >> "$GITHUB_OUTPUT"
 
+      # The APK is also kept with the run itself, so it can be downloaded even if publishing fails.
+      - name: Keep the APK with this run
+        uses: actions/upload-artifact@v4
+        with:
+          name: avshishi-${{ env.VERSION_NAME }}
+          path: ${{ steps.apk.outputs.path }}
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
           MODE: ${{ steps.signing.outputs.mode }}
         run: |
-          TAG="avshishi-v0.1.${VERSION_CODE}"
+          TAG="avshishi-v${VERSION_NAME}"
           NOTES="$RUNNER_TEMP/notes.md"
           {
             if [ "$MODE" = "test" ]; then
               echo "## ⚠️ גרסת ניסיון"
               echo "נחתמה במפתח זמני, כי הסוד AVSHISHI_KEYSTORE_PASSWORD לא הוגדר. אי אפשר להתקין עליה עדכון: כל גרסה חדשה דורשת הסרה והתקנה מחדש."
               echo
+            else
+              echo "## גרסה קבועה"
+              echo "חתומה במפתח הקבוע של אבשישי: הגרסאות הבאות יותקנו עליה כעדכון, בלי למחוק נתונים."
+              echo "אם מותקנת אצלך גרסת ניסיון (שם הקובץ מסתיים ב-test), הסר אותה פעם אחת לפני ההתקנה. כדי לשמור נתונים: קודם גיבוי מוצפן (מרכז הניהול ← אבטחה וגיבוי), ואחרי ההתקנה שחזור."
+              echo
             fi
+            echo "## חדש בגרסה 0.2"
+            echo "- מילת הפעלה: אמור \"אבשישי\" גם כשהאפליקציה סגורה, ואבשישי יענה בקול. מפעילים במרכז הניהול ← קול ודיבור."
+            echo "- כשהטלפון נעול: רק שאלות כלליות. פעולות מחכות לאישור בלחיצה בהתראה."
+            echo
             echo "## התקנה בטלפון"
             echo "1. לחץ למטה על הקובץ \`$(basename "${{ steps.apk.outputs.path }}")\` (${{ steps.apk.outputs.size }}) כדי להוריד."
             echo "2. פתח את הקובץ מההתראה או מתיקיית ההורדות."
             echo "3. אם הטלפון שואל, אשר התקנה ממקור זה (הדפדפן או \"הקבצים שלי\")."
             echo "4. פתח את אבשישי ועבור על ההגדרה הראשונית."
             echo
-            echo "גרסה: 0.1.${VERSION_CODE} · ענף: ${GITHUB_REF_NAME}"
+            echo "גרסה: ${VERSION_NAME} · ענף: ${GITHUB_REF_NAME}"
             echo
             echo "SHA-256 של הקובץ: \`${{ steps.apk.outputs.sha256 }}\`"
             echo
@@ -130,9 +167,12 @@ jobs:
           } > "$NOTES"
           # A re-run of the same run (e.g. after the secret was added) replaces its own release.
           if gh release view "$TAG" > /dev/null 2>&1; then gh release delete "$TAG" --yes --cleanup-tag; fi
+          # The tag is pushed with git first, so a refusal names its reason.
+          git tag "$TAG" HEAD
+          git push origin "refs/tags/$TAG"
           gh release create "$TAG" "${{ steps.apk.outputs.path }}" \
-            --target "$(git rev-parse HEAD)" \
-            --title "אבשישי 0.1.${VERSION_CODE}" \
+            --verify-tag \
+            --title "אבשישי ${VERSION_NAME}" \
             --notes-file "$NOTES" \
             --latest
 

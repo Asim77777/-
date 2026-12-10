@@ -16,7 +16,19 @@ sealed interface CalibrationOutcome {
 
 /** Picks the spellings and threshold that hear the owner, without firing on ordinary speech. */
 object WakeCalibration {
-    fun choose(candidates: List<String>, runs: List<CalibrationRun>): CalibrationOutcome {
+    /**
+     * [origins] maps a spelling learned from a recording (by transcribing it) to that recording.
+     * Such a spelling does not count for its own recording, only for the others: otherwise the
+     * test would grade itself.
+     */
+    fun choose(candidates: List<String>, runs: List<CalibrationRun>, origins: Map<Int, Int> = emptyMap()): CalibrationOutcome {
+        val fair = runs.map { r ->
+            r.copy(clips = r.clips.mapIndexed { clip, fired -> fired.filter { it in candidates.indices && origins[it] != clip }.toSet() })
+        }
+        return chooseFrom(candidates, fair)
+    }
+
+    private fun chooseFrom(candidates: List<String>, runs: List<CalibrationRun>): CalibrationOutcome {
         fun caught(r: CalibrationRun) = r.clips.count { c -> c.any { it in candidates.indices } }
         // at least three of four recordings
         fun enough(r: CalibrationRun) = r.clips.isNotEmpty() && caught(r) * 4 >= r.clips.size * 3

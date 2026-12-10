@@ -56,6 +56,8 @@ fun VoiceScreen(vm: AdminViewModel, onBack: () -> Unit) {
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            WakeWordSection(vm, s)
+
             SectionCard("תשובות בקול") {
                 SwitchRow("להקריא את התשובות", s.speakReplies, { v -> vm.update("הקראת תשובות: ${if (v) "פעיל" else "כבוי"}") { it.copy(speakReplies = v) } })
                 var pitch by remember(s.ttsPitch) { mutableFloatStateOf(s.ttsPitch) }

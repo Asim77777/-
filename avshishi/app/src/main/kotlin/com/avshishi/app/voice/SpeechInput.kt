@@ -10,7 +10,6 @@ import android.speech.SpeechRecognizer
 import com.avshishi.core.lang.Lang
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 
 enum class SttProblem {
     /** No on-device recognizer and the user has not decided about Google's online service. */
@@ -35,7 +34,11 @@ sealed interface SttState {
  * only if the user allowed it (blueprint: local-first, approval before data leaves the phone).
  * Must be called from the main thread.
  */
-class SpeechInput(private val context: Context) {
+class SpeechInput(
+    private val context: Context,
+    private val arbiter: MicArbiter? = null,
+    private val user: MicUser = MicUser.CHAT,
+) {
     private var recognizer: SpeechRecognizer? = null
     private var usingOnDevice = false
     private var lastLang: Lang = Lang.HE
@@ -43,7 +46,12 @@ class SpeechInput(private val context: Context) {
     private var triedFallback = false
 
     private val _state = MutableStateFlow<SttState>(SttState.Idle)
-    val state: StateFlow<SttState> = _state.asStateFlow()
+    val state: StateFlow<SttState> = _state
+
+    private fun set(v: SttState) {
+        _state.value = v
+        arbiter?.set(user, v is SttState.Listening)
+    }
 
     val onDeviceAvailable: Boolean get() = SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
 
@@ -55,9 +63,9 @@ class SpeechInput(private val context: Context) {
         when {
             onDeviceAvailable -> begin(onDevice = true)
             allowNetwork == true && SpeechRecognizer.isRecognitionAvailable(context) -> begin(onDevice = false)
-            allowNetwork == null -> _state.value = SttState.Error(SttProblem.NEEDS_NETWORK_CONSENT)
-            !SpeechRecognizer.isRecognitionAvailable(context) -> _state.value = SttState.Error(SttProblem.NO_RECOGNIZER)
-            else -> _state.value = SttState.Error(SttProblem.LANGUAGE_PACK_MISSING)
+            allowNetwork == null -> set(SttState.Error(SttProblem.NEEDS_NETWORK_CONSENT))
+            !SpeechRecognizer.isRecognitionAvailable(context) -> set(SttState.Error(SttProblem.NO_RECOGNIZER))
+            else -> set(SttState.Error(SttProblem.LANGUAGE_PACK_MISSING))
         }
     }
 
@@ -81,7 +89,7 @@ class SpeechInput(private val context: Context) {
         val r = if (onDevice) SpeechRecognizer.createOnDeviceSpeechRecognizer(context) else SpeechRecognizer.createSpeechRecognizer(context)
         recognizer = r
         r.setRecognitionListener(listener)
-        _state.value = SttState.Listening("", onDevice)
+        set(SttState.Listening("", onDevice))
         r.startListening(intent(lastLang))
     }
 
@@ -95,10 +103,10 @@ class SpeechInput(private val context: Context) {
     fun stop() {
         recognizer?.run { runCatching { cancel() }; destroy() }
         recognizer = null
-        if (_state.value is SttState.Listening) _state.value = SttState.Idle
+        if (_state.value is SttState.Listening) set(SttState.Idle)
     }
 
-    fun reset() { _state.value = SttState.Idle }
+    fun reset() { set(SttState.Idle) }
 
     private val listener = object : RecognitionListener {
         override fun onReadyForSpeech(params: Bundle?) {}
@@ -110,12 +118,12 @@ class SpeechInput(private val context: Context) {
 
         override fun onPartialResults(partialResults: Bundle?) {
             val text = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-            _state.value = SttState.Listening(text, usingOnDevice)
+            set(SttState.Listening(text, usingOnDevice))
         }
 
         override fun onResults(results: Bundle?) {
             val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-            _state.value = if (text.isBlank()) SttState.Error(SttProblem.NOTHING_HEARD) else SttState.Final(text, usingOnDevice)
+            set(if (text.isBlank()) SttState.Error(SttProblem.NOTHING_HEARD) else SttState.Final(text, usingOnDevice))
             recognizer?.destroy()
             recognizer = null
         }
@@ -129,14 +137,13 @@ class SpeechInput(private val context: Context) {
                 begin(onDevice = false)
                 return
             }
-            _state.value = SttState.Error(
-                when {
-                    languageProblem && !allowNetwork -> SttProblem.LANGUAGE_PACK_MISSING
-                    error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> SttProblem.NO_PERMISSION
-                    error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> SttProblem.NOTHING_HEARD
-                    else -> SttProblem.OTHER
-                },
-            )
+            val problem = when {
+                languageProblem && !allowNetwork -> SttProblem.LANGUAGE_PACK_MISSING
+                error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> SttProblem.NO_PERMISSION
+                error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> SttProblem.NOTHING_HEARD
+                else -> SttProblem.OTHER
+            }
+            set(SttState.Error(problem))
         }
     }
 }
