@@ -63,6 +63,7 @@ object WakeKeywords {
         tag.takeIf { it.startsWith(CALIBRATION_TAG) }?.drop(CALIBRATION_TAG.length)?.toIntOrNull()
 
     /** Fewer tokens than this fire on ordinary speech; more means the recording held more than one word. */
+    private const val WORD_START = "▁"
     const val MIN_TOKENS = 3
     const val MAX_TOKENS = 12
 
@@ -71,7 +72,8 @@ object WakeKeywords {
      * Null when it is too short or too long to be the word, or holds an unknown token.
      */
     fun fromTranscript(tokens: List<String>, vocabulary: Set<String>): String? {
-        val t = tokens.map(String::trim).filter(String::isNotEmpty)
+        // The recognizer reports a word start as a leading space; tokens.txt spells it "▁".
+        val t = tokens.filter(String::isNotBlank).map { if (it.first().isWhitespace()) WORD_START + it.trim() else it.trim() }
         if (t.size !in MIN_TOKENS..MAX_TOKENS) return null
         return t.joinToString(" ").takeIf { usable(listOf(it), vocabulary).isNotEmpty() }
     }

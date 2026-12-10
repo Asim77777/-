@@ -127,7 +127,13 @@ def model_files(d):
     return dict(encoder=pick("encoder"), decoder=pick("decoder"), joiner=pick("joiner"), tokens=os.path.join(d, "tokens.txt"))
 
 
+def as_keyword_tokens(tokens):
+    """The recognizer reports a word start as a leading space; tokens.txt spells it "▁"."""
+    return ["▁" + t.strip() if t[:1].isspace() else t.strip() for t in tokens if t.strip()]
+
+
 def main():
+    sys.stdout.reconfigure(line_buffering=True)
     root = sys.argv[1]
     say = mms_tts(os.path.join(root, "tts/model.onnx"), os.path.join(root, "tts/config.json"))
 
@@ -163,20 +169,28 @@ def main():
             rec.decode_stream(s)
         return rec.tokens(s)
 
+    # The engine stops the process on an unknown token, so every spelling is checked first,
+    # as the app does.
+    with open(f["tokens"], encoding="utf-8") as fh:
+        vocab = {line.split()[0] for line in fh if line.strip()}
+
     enroll = [pad(say("אבשישי")) for _ in range(4)]
     learned = []
     for i, a in enumerate(enroll):
-        tk = transcribe(a)
-        print(f"enrollment {i}: heard {' '.join(tk)!r}")
-        if len(tk) >= 3 and " ".join(tk) not in learned:
+        tk = as_keyword_tokens(transcribe(a))
+        unknown = [t for t in tk if t not in vocab]
+        print(f"enrollment {i}: heard {' '.join(tk)!r}" + (f" (unknown tokens {unknown}, skipped)" if unknown else ""))
+        if not unknown and 3 <= len(tk) <= 12 and " ".join(tk) not in learned:
             learned.append(" ".join(tk))
     for label, audio in positives[:6]:
-        print(f"  sample {label}: heard {' '.join(transcribe(audio))!r}")
+        print(f"  sample {label}: heard {' '.join(as_keyword_tokens(transcribe(audio)))!r}")
 
     words = ["OF SHE SHE", "OFF SHE SHE", "AS SHE SHE", "HAVE SHE SHE", "UP SHE SHE", "OF SHE SHEA",
              "OF SHE SHE E", "ABS SHE SHE", "AVI SHE SHE", "OF SHE SEE", "OF SEE SHE", "AV SHE SHE"]
     toks = [t for t in sherpa_onnx.text2token(words, tokens=f["tokens"], tokens_type="bpe", bpe_model=bpe)]
     spellings = [" ".join(t) for t in toks]
+    bad = [sp for sp in spellings if any(t not in vocab for t in sp.split())]
+    assert not bad, f"unknown tokens in {bad}"
     origin = {}
     for i, l in enumerate(learned):
         if l not in spellings:

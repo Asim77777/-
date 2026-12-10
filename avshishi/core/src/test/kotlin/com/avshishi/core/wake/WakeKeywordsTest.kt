@@ -64,8 +64,11 @@ class WakeKeywordsTest {
         assertEquals(null, WakeKeywords.fromTranscript(emptyList(), vocab))
         // unknown token
         assertEquals(null, WakeKeywords.fromTranscript(listOf("▁OF", "CHI", "CHI"), vocab))
-        // spaces around tokens are ignored, empty tokens dropped
-        assertEquals("▁AV SHI SHI", WakeKeywords.fromTranscript(listOf(" ▁AV", "", "SHI ", "SHI"), vocab))
+        // the recognizer reports a word start as a leading space, the keyword file needs "▁"
+        assertEquals("▁AV SHI SHI", WakeKeywords.fromTranscript(listOf(" AV", "SHI", "SHI"), vocab))
+        assertEquals("▁OF SHE ▁AV", WakeKeywords.fromTranscript(listOf(" OF", "SHE", " AV"), vocab))
+        // empty tokens are dropped, trailing spaces ignored
+        assertEquals("▁AV SHI SHI", WakeKeywords.fromTranscript(listOf(" AV", "", "SHI ", "SHI"), vocab))
         // far too long to be one word: the recording held more than "אבשישי"
         assertEquals(null, WakeKeywords.fromTranscript(List(13) { "SHI" }, vocab))
     }
