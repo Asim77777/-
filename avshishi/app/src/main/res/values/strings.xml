@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">אבשישי</string>
+    <string name="tile_label">אבשישי</string>
+    <string name="shortcut_listen_short">דבר עם אבשישי</string>
+    <string name="shortcut_listen_long">פתח את אבשישי מוכן להאזנה</string>
+    <string name="channel_reminders">תזכורות</string>
+    <string name="channel_reminders_desc">תזכורות למשימות שאישרת</string>
+</resources>

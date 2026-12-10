@@ -1,0 +1,9 @@
+.gradle/
+build/
+local.properties
+*.keystore
+*.jks
+!signing/avshishi-release.p12.enc
+.idea/
+*.iml
+.kotlin/

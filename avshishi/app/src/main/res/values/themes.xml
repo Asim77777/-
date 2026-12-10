@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Avshishi" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/avshishi_background</item>
+        <item name="android:statusBarColor">@color/avshishi_background</item>
+        <item name="android:navigationBarColor">@color/avshishi_background</item>
+    </style>
+    <color name="avshishi_background">#FF070B14</color>
+    <color name="avshishi_accent">#FF4FD8EB</color>
+</resources>
