@@ -143,60 +143,88 @@ def main():
     neg_minutes = len(neg_audio) / SR / 60
     print(f"synthesised {len(positives)} wake-word clips and {neg_minutes:.1f} min of other speech in {time.time() - t0:.0f}s")
 
-    models = {
-        "en-gigaspeech": (os.path.join(root, "en"), [
-            "AVSHISHI", "AV SHISHI", "AV SHI SHI", "AB SHI SHI", "AVE SHE SHE", "OF SHE SHE", "AF SHEESHEE", "ABSHISHI",
-        ]),
-        "fr": (os.path.join(root, "fr"), [
-            "avchichi", "av chichi", "ab chichi", "avé chichi", "av chi chi", "abchichi",
-        ]),
-    }
+    d = os.path.join(root, "en")
+    f = model_files(d)
+    bpe = os.path.join(d, "bpe.model")
 
-    for name, (d, spellings) in models.items():
-        if not os.path.isdir(d):
-            print(f"\n### {name}: missing, skipped")
-            continue
-        f = model_files(d)
-        bpe = os.path.join(d, "bpe.model")
-        toks = sherpa_onnx.text2token(spellings, tokens=f["tokens"], tokens_type="bpe", bpe_model=bpe)
-        print(f"\n### {name}  ({os.path.basename(f['encoder'])})")
-        for sp, tk in zip(spellings, toks):
-            print(f"  {sp!r:16} -> {' '.join(tk)}")
+    # 1. Enrollment, as the app's calibration does it: four fresh recordings of the bare word,
+    #    transcribed by the same small model. What it hears becomes a candidate spelling.
+    rec = sherpa_onnx.OnlineRecognizer.from_transducer(
+        tokens=f["tokens"], encoder=f["encoder"], decoder=f["decoder"], joiner=f["joiner"],
+        num_threads=2, decoding_method="greedy_search", model_type="zipformer2",
+    )
 
-        results = []
-        for score in (1.0, 2.0, 3.0):
-            for thr in (0.08, 0.15, 0.25, 0.35):
-                kw_file = os.path.join(root, f"kw-{name}.txt")
-                with open(kw_file, "w", encoding="utf-8") as fh:
-                    for i, tk in enumerate(toks):
-                        fh.write(f"{' '.join(tk)} :{score} #{thr} @s{i}\n")
-                kws = sherpa_onnx.KeywordSpotter(
-                    tokens=f["tokens"], encoder=f["encoder"], decoder=f["decoder"], joiner=f["joiner"],
-                    keywords_file=kw_file, num_threads=2, keywords_score=score, keywords_threshold=thr,
-                    num_trailing_blanks=1, max_active_paths=4,
-                )
-                per_spelling = [0] * len(spellings)
-                caught = {None: 0, 15: 0, 8: 0}
-                total = {None: 0, 15: 0, 8: 0}
-                for label, audio in positives:
-                    snr = None if label.endswith("snrNone") else int(label.rsplit("snr", 1)[1])
-                    total[snr] += 1
-                    hits = spot(kws, "", audio)
-                    if hits:
-                        caught[snr] += 1
-                        for h in set(hits):
-                            if h.startswith("s") and h[1:].isdigit():
-                                per_spelling[int(h[1:])] += 1
-                false_alarms = sum(len(spot(kws, "", a)) for a in negatives)
-                recall = sum(caught.values()) / len(positives)
-                results.append((recall, -false_alarms, score, thr))
-                print(
-                    f"  boost {score:.1f} thr {thr:.2f}: caught {sum(caught.values())}/{len(positives)} "
-                    f"(clean {caught[None]}/{total[None]}, 15dB {caught[15]}/{total[15]}, 8dB {caught[8]}/{total[8]}) | "
-                    f"false alarms {false_alarms} in {neg_minutes:.1f} min | by spelling {per_spelling}"
-                )
-        best = max(results, key=lambda r: (r[1] >= -1, r[0], r[1]))
-        print(f"  BEST (<=1 false alarm first): recall {best[0]:.0%}, false alarms {-best[1]}, boost {best[2]}, thr {best[3]}")
+    def transcribe(audio):
+        s = rec.create_stream()
+        s.accept_waveform(SR, audio)
+        s.accept_waveform(SR, np.zeros(SR // 2, np.float32))
+        s.input_finished()
+        while rec.is_ready(s):
+            rec.decode_stream(s)
+        return rec.tokens(s)
+
+    enroll = [pad(say("אבשישי")) for _ in range(4)]
+    learned = []
+    for i, a in enumerate(enroll):
+        tk = transcribe(a)
+        print(f"enrollment {i}: heard {' '.join(tk)!r}")
+        if len(tk) >= 3 and " ".join(tk) not in learned:
+            learned.append(" ".join(tk))
+    for label, audio in positives[:6]:
+        print(f"  sample {label}: heard {' '.join(transcribe(audio))!r}")
+
+    words = ["OF SHE SHE", "OFF SHE SHE", "AS SHE SHE", "HAVE SHE SHE", "UP SHE SHE", "OF SHE SHEA",
+             "OF SHE SHE E", "ABS SHE SHE", "AVI SHE SHE", "OF SHE SEE", "OF SEE SHE", "AV SHE SHE"]
+    toks = [t for t in sherpa_onnx.text2token(words, tokens=f["tokens"], tokens_type="bpe", bpe_model=bpe)]
+    spellings = [" ".join(t) for t in toks]
+    origin = {}
+    for i, l in enumerate(learned):
+        if l not in spellings:
+            origin[len(spellings)] = i
+            spellings.append(l)
+            words.append(f"(learned {i})")
+    print(f"\n### en-gigaspeech  ({os.path.basename(f['encoder'])})")
+    for w, sp in zip(words, spellings):
+        print(f"  {w!r:18} -> {sp}")
+
+    for score in (2.0, 3.0):
+        for thr in (0.02, 0.04, 0.06, 0.08, 0.12, 0.18):
+            kw_file = os.path.join(root, "kw-en.txt")
+            with open(kw_file, "w", encoding="utf-8") as fh:
+                for i, sp in enumerate(spellings):
+                    fh.write(f"{sp} :{score} #{thr} @s{i}\n")
+            kws = sherpa_onnx.KeywordSpotter(
+                tokens=f["tokens"], encoder=f["encoder"], decoder=f["decoder"], joiner=f["joiner"],
+                keywords_file=kw_file, num_threads=2, keywords_score=score, keywords_threshold=thr,
+                num_trailing_blanks=1, max_active_paths=4,
+            )
+            per_spelling = [0] * len(spellings)
+            fa_spelling = [0] * len(spellings)
+            caught = {None: 0, 15: 0, 8: 0}
+            total = {None: 0, 15: 0, 8: 0}
+            learned_only = 0
+            for label, audio in positives:
+                snr = None if label.endswith("snrNone") else int(label.rsplit("snr", 1)[1])
+                total[snr] += 1
+                hits = {int(h[1:]) for h in spot(kws, "", audio) if h.startswith("s") and h[1:].isdigit()}
+                if hits:
+                    caught[snr] += 1
+                    if all(h in origin for h in hits):
+                        learned_only += 1
+                for h in hits:
+                    per_spelling[h] += 1
+            false_alarms = 0
+            for a in negatives:
+                for h in spot(kws, "", a):
+                    false_alarms += 1
+                    if h.startswith("s") and h[1:].isdigit():
+                        fa_spelling[int(h[1:])] += 1
+            print(
+                f"  boost {score:.1f} thr {thr:.2f}: caught {sum(caught.values())}/{len(positives)} "
+                f"(clean {caught[None]}/{total[None]}, 15dB {caught[15]}/{total[15]}, 8dB {caught[8]}/{total[8]}; "
+                f"only by learned {learned_only}) | false alarms {false_alarms} in {neg_minutes:.1f} min"
+            )
+            print(f"      hits by spelling {per_spelling}  false alarms by spelling {fa_spelling}")
 
 
 if __name__ == "__main__":
