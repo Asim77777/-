@@ -5,6 +5,7 @@ import WORDS from './words.json';
 export const FPS = 30;
 const CYAN = '#7DF9FF';
 const ORANGE = '#B8460B';
+const RED = '#FF1A1A';
 const f = (s) => Math.round(s * FPS);
 const clamp = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'};
 
@@ -281,13 +282,14 @@ const S4 = ({frame, th}) => {
   );
 };
 
-const Stamp = ({frame, at, text, style, size = 120, rot = -8}) => {
+const Stamp = ({frame, at, text, style, size = 120, rot = -8, color = ORANGE}) => {
   const d = frame - f(at);
   if (d < 0) return null;
   const s = interpolate(d, [0, 5, 8], [2.2, 0.94, 1], clamp);
   const o = interpolate(d, [0, 3], [0, 1], clamp);
-  return <div style={{position: 'absolute', direction: 'rtl', border: `7px solid ${ORANGE}`, borderRadius: 14, padding: '6px 26px',
-    fontFamily: 'Karantina', fontWeight: 700, fontSize: size, color: ORANGE, lineHeight: 1, background: 'rgba(255,255,255,.06)',
+  return <div style={{position: 'absolute', direction: 'rtl', border: `7px solid ${color}`, borderRadius: 14, padding: '6px 26px',
+    fontFamily: 'Karantina', fontWeight: 700, fontSize: size, color, lineHeight: 1, background: 'rgba(255,255,255,.06)',
+    boxShadow: color === RED ? `0 0 28px rgba(255,26,26,.55), inset 0 0 18px rgba(255,26,26,.35)` : 'none', textShadow: color === RED ? '0 0 18px rgba(255,26,26,.8)' : 'none',
     transform: `rotate(${rot}deg) scale(${s})`, opacity: o * 0.95, ...style}}>{text}</div>;
 };
 
@@ -301,12 +303,12 @@ const S5 = ({frame, th, variant}) => {
   const over = variant === 'overlay';
   return (
     <AbsoluteFill style={{opacity: o}}>
-      <Stamp frame={frame} at={34.5} text="אל תאשים אותי" style={over ? {top: 240, left: 40} : {top: 250, right: 40}} size={over ? 95 : 120} />
-      {NO.map((t, i) => <Stamp key={i} frame={frame} at={t} text="לא" size={90} rot={pos[i].rot} style={pos[i]} />)}
+      <Stamp frame={frame} at={34.5} text="אל תאשים אותי" style={over ? {top: 240, left: 40} : {top: 250, right: 40}} size={over ? 95 : 120} color={RED} />
+      {NO.map((t, i) => <Stamp key={i} frame={frame} at={t} text="לא" size={90} rot={pos[i].rot} style={pos[i]} color={RED} />)}
       {n > 0 && (
         <div style={{position: 'absolute', top: over ? 1420 : 1395, left: 0, right: 0, textAlign: 'center', direction: 'rtl'}}>
-          <span style={{...(over ? cap(110) : headInk(th, 150))}}>לא&nbsp;</span>
-          <span style={{display: 'inline-block', transform: `scale(${0.6 + 0.4 * p})`, ...cap(150, false), color: over || th.glow ? CYAN : ORANGE, WebkitTextStroke: over || th.glow ? `14px ${ORANGE}` : '0'}}>×{n}</span>
+          <span style={{...(over ? cap(110) : headInk(th, 150)), color: RED, WebkitTextStroke: '0', textShadow: '0 0 24px rgba(255,26,26,.8)'}}>לא&nbsp;</span>
+          <span style={{display: 'inline-block', transform: `scale(${0.6 + 0.4 * p})`, ...cap(150, false), color: RED, WebkitTextStroke: '10px #4A0000', textShadow: '0 0 30px rgba(255,26,26,.9)'}}>×{n}</span>
         </div>
       )}
     </AbsoluteFill>
