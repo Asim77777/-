@@ -476,3 +476,4 @@ const OverlayLayer = ({frame, th}) => {
     </>
   );
 };
+export {cap, CYAN, ORANGE, RED};
