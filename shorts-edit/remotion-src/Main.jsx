@@ -264,7 +264,8 @@ const Giant = ({frame, at, text, color, size = 400, top = 270}) => {
   const p = useSpring(frame, f(at), {damping: 10, stiffness: 260});
   if (frame < f(at)) return null;
   return <div style={{position: 'absolute', top, left: 0, right: 0, textAlign: 'center', direction: 'rtl',
-    transform: `scale(${1.8 - 0.8 * p})`, opacity: Math.min(1, p * 1.4), ...cap(size, color === 'ink')}}>{text}</div>;
+    transform: `scale(${1.8 - 0.8 * p})`, opacity: Math.min(1, p * 1.4), ...cap(size, color === 'ink'),
+    ...(color === 'red' ? {color: RED, WebkitTextStroke: `${Math.round(size * 0.06)}px #4A0000`, textShadow: `0 0 ${Math.round(size * 0.18)}px rgba(255,26,26,.85)`} : {})}}>{text}</div>;
 };
 
 const S4 = ({frame, th}) => {
@@ -274,7 +275,7 @@ const S4 = ({frame, th}) => {
   return (
     <AbsoluteFill style={{opacity: o}}>
       <AbsoluteFill style={{background: '#06090D'}} />
-      {showA ? <Giant frame={frame} at={29.78} text="רע?" color="ink" /> : <Giant frame={frame} at={31.74} text="אתה." color="cyan" />}
+      {showA ? <Giant frame={frame} at={29.78} text="רע?" color="red" /> : <Giant frame={frame} at={31.74} text="אתה." color="cyan" />}
       {frame >= f(33.44) && <Giant frame={frame} at={33.44} text="אתה." color="cyan" size={440} top={250} />}
       <Label th={THEMES.dark} style={{position: 'absolute', top: 215, right: 80}}>04 · מי אחראי?</Label>
       <AbsoluteFill style={{background: ORANGE, opacity: flash, mixBlendMode: 'screen'}} />
