@@ -8,11 +8,12 @@ const fs = require('fs');
 const FPS = 30;
 (async () => {
   const [mode, theme, out, ...rest] = process.argv.slice(2);
-  const browser = await chromium.launch({ args: ['--disable-web-security', '--allow-file-access-from-files', '--force-color-profile=srgb'] });
+  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-web-security', '--allow-file-access-from-files', '--force-color-profile=srgb'] });
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
   page.on('pageerror', e => console.error('PAGEERR', e.message));
   page.on('console', m => { if (m.type() === 'error') console.error('CONSOLE', m.text()); });
-  const url = 'file://' + path.resolve(__dirname, '../engine/index.html') + '?theme=' + theme;
+  const page_ = theme === 'fusion' ? 'fusion.html' : 'index.html';
+  const url = 'file://' + path.resolve(__dirname, '../engine/' + page_) + '?theme=' + theme;
   await page.goto(url);
   await page.evaluate(() => window.engineReady);
   const grab = async (t, q) => {

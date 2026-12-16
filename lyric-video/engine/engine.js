@@ -401,8 +401,8 @@ THEMES.dawn = {
 };
 
 // ---------- title / interlude cards ----------
-const TITLE = 'וַיִּגַּשׁ';
-const SUB = 'יְהוּדָה · יוֹסֵף · יַעֲקֹב';
+const TITLE = 'עוֹד אָבִינוּ חַי';
+const SUB = 'פָּרָשַׁת וַיִּגַּשׁ';
 const HOOK = 'עוֹד אָבִינוּ חַי';
 function cardText(th, text, size, y, k, col, extra = {}) {
   ctx.save(); ctx.globalAlpha = k; const s = lerp(0.85, 1, eOutCubic(k));
@@ -421,8 +421,8 @@ function renderCard(t, th, sc) {
   if (sc.kind === 'intro') {
     const e0 = prog(t, 1.0, 1.6);
     // letter-by-letter rise of the title on beats
-    cardText(th, TITLE, 300 + 20 * bp, CY - 40, eOutExpo(e0) * outK, col, { glow });
-    cardText(th, SUB, 54, CY + 170, eOutExpo(prog(t, 4.2, 1.2)) * outK, col, {});
+    cardText(th, SUB, 64, CY - 150, eOutExpo(e0) * outK, col, {});
+    cardText(th, TITLE, 230 + 16 * bp, CY + 30, eOutExpo(prog(t, 2.2, 1.4)) * outK, col, { glow });
   } else if (sc.kind === 'inter') {
     // hook motif echoes, beat-synced outline copies
     const base = eOutExpo(prog(t, sc.cut, 0.8)) * outK;
@@ -430,7 +430,6 @@ function renderCard(t, th, sc) {
       const lag = i * 0.12; const kk = eOutExpo(prog(t - lag, sc.cut, 0.8)) * outK * (i ? 0.25 : 1);
       ctx.save(); ctx.translate(0, i * 26 * Math.sin(t * 1.3)); cardText(th, HOOK, 210 + i * 30 + 14 * bp, CY, kk, col, i ? { stroke: 2 } : { glow }); ctx.restore();
     }
-    cardText(th, SUB, 46, CY + 190, base * 0.8, col, {});
   } else if (sc.kind === 'outro') {
     cardText(th, 'מִשְׁפָּחָה אַחַת', 150 + 10 * bp, CY - 120, eOutExpo(prog(t, sc.cut, 1.4)) * outK, col, { glow });
     cardText(th, TITLE, 230, CY + 110, eOutExpo(prog(t, sc.cut + 3, 2)) * outK, col, { glow });

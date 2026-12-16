@@ -6,6 +6,8 @@ NIQQUD = re.compile(r'[֑-ׇ]')
 def bare(s): return re.sub(r'[^א-ת]', '', NIQQUD.sub('', s))
 
 # ---------- 1. lyrics from the SRT embedded in the m4a ----------
+# words that came without niqqud in the source lyrics
+NIQQUD_FIX = {'רשע': 'רָשָׁע', 'מידֵי': 'מִידֵי'}
 srt = open('data/orig.srt', encoding='utf-8').read().strip().split('\n\n')
 def ts(x):
     h, m, s = x.replace(',', '.').split(':'); return int(h)*3600 + int(m)*60 + float(s)
@@ -17,6 +19,7 @@ for blk in srt:
     if text.startswith('['):
         sections.append({'name': text.strip('[]'), 'srt': a, 'lines': []}); continue
     text = text.replace('״', '').replace('"', '')
+    for src_w, fixed_w in NIQQUD_FIX.items(): text = text.replace(src_w, fixed_w)
     li = {'text': text, 'srt0': a, 'srt1': b, 'section': len(sections)-1}
     sections[-1]['lines'].append(len(lines)); lines.append(li)
 
