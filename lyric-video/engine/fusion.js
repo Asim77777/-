@@ -5,7 +5,8 @@
 import * as THREE from './vendor/three.module.min.js';
 
 const T = window.TIMING;
-const MODE3D = new URLSearchParams(location.search).get('theme') === 'fusion3d';
+const THEME = new URLSearchParams(location.search).get('theme');
+const MODE3D = THEME === 'fusion3d', PLUS = THEME === 'fusionplus';
 const W = 1920, H = 1080;
 const HEX = { deep: '#213A58', ocean: '#0C6478', teal: '#15919B', cyan: '#09D1C7', aqua: '#46DFB1', mint: '#80EE98' };
 const RGB = Object.fromEntries(Object.entries(HEX).map(([k, h]) => [k, [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16))]));
@@ -199,6 +200,96 @@ function wordState(t, line, k) {
 }
 function underlineQuote(x, it, w, y, k) { x.fillStyle = rgba('aqua', k); x.fillRect(it.x - w, y, w, Math.max(3, it.h || 6)); }
 
+
+// ---------- PLUS: story line art behind the verses + particle figures for the two embraces ----------
+const [motC, motX] = mk2d(2048, 1152); const motTex = tex(motC);
+const MOT_Z = -3, MOT_S = (DIST - MOT_Z) / DIST * 1.08;
+const motif = new THREE.Mesh(new THREE.PlaneGeometry(16 * MOT_S, 9 * MOT_S), new THREE.MeshBasicMaterial({ map: motTex, transparent: true, depthWrite: false }));
+motif.position.z = MOT_Z; motif.renderOrder = -5; motif.visible = false; scene.add(motif);
+const arcP = (cx, cy, rx, ry, a0, a1, n = 40) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]; });
+const bezP = (p0, p1, p2, p3, n = 30) => Array.from({ length: n + 1 }, (_, i) => { const u = i / n, v = 1 - u; return [0, 1].map(k => v * v * v * p0[k] + 3 * v * v * u * p1[k] + 3 * v * u * u * p2[k] + u * u * u * p3[k]); });
+const horizon = (y = 1000) => [[180, y], [1868, y]];
+function star(cx, cy, r) { return [[[cx - r, cy], [cx + r, cy]], [[cx, cy - r], [cx, cy + r]]]; }
+function wheel(cx, cy, r) { const o = [arcP(cx, cy, r, r, 0, Math.PI * 2)]; for (let k = 0; k < 4; k++) { const a = k * Math.PI / 4; o.push([[cx - Math.cos(a) * r, cy - Math.sin(a) * r], [cx + Math.cos(a) * r, cy + Math.sin(a) * r]]); } return o; }
+function wagon(x0, x1, y) { const h = (x1 - x0) * 0.32, r = (x1 - x0) * 0.15; return [[[x0, y - r - h], [x1, y - r - h], [x1, y - r], [x0, y - r], [x0, y - r - h]], [[x1, y - r - h * 0.5], [x1 + (x1 - x0) * 0.35, y - r - h * 0.2]], ...wheel(x0 + r * 1.3, y - r, r), ...wheel(x1 - r * 1.3, y - r, r)]; }
+function column(x, top, bot, w = 46) { return [[[x - w / 2, bot], [x - w / 2, top]], [[x + w / 2, bot], [x + w / 2, top]], [[x - w * 0.8, top], [x + w * 0.8, top], [x + w * 0.8, top - 22], [x - w * 0.8, top - 22], [x - w * 0.8, top]]]; }
+function sprout(x, y, s) { return [bezP([x, y], [x - 10 * s, y - 50 * s], [x + 12 * s, y - 90 * s], [x, y - 130 * s]), bezP([x, y - 80 * s], [x + 30 * s, y - 120 * s], [x + 80 * s, y - 110 * s], [x + 90 * s, y - 70 * s]), bezP([x, y - 80 * s], [x + 30 * s, y - 50 * s], [x + 70 * s, y - 50 * s], [x + 90 * s, y - 70 * s]), bezP([x, y - 110 * s], [x - 30 * s, y - 150 * s], [x - 75 * s, y - 140 * s], [x - 80 * s, y - 105 * s]), bezP([x, y - 110 * s], [x - 30 * s, y - 80 * s], [x - 65 * s, y - 80 * s], [x - 80 * s, y - 105 * s])]; }
+function tear(cx, cy, s) { return [[[cx, cy - 60 * s], ...arcP(cx, cy + 10 * s, 38 * s, 42 * s, -Math.PI * 0.18, Math.PI * 1.18, 30), [cx, cy - 60 * s]]]; }
+function wheat(x, y, h, lean) { const tip = [x + lean, y - h]; const o = [bezP([x, y], [x, y - h * 0.5], [x + lean * 0.5, y - h * 0.8], tip, 24)];
+  for (let k = 0; k < 6; k++) { const u = 0.62 + k * 0.06; const px = x + lean * u * u, py = y - h * u; o.push([[px, py], [px - 26, py - 30]], [[px, py], [px + 26, py - 30]]); } return o; }
+const r9 = rng(99); const STARS = Array.from({ length: 34 }, () => [200 + r9() * 1650, 70 + r9() * 200, 6 + r9() * 9]);
+const MOTIFS = {
+  'Verse 1': () => [horizon(), [[1340, 1000], [1580, 690], [1820, 1000]], [[1150, 1000], [1310, 800], [1470, 1000]], [[1580, 690], [1650, 1000]], [[240, 1000], [390, 840], [540, 1000]], arcP(560, 620, 72, 72, 0, Math.PI * 2), arcP(560, 620, 112, 112, Math.PI * 1.1, Math.PI * 1.9)],
+  'Verse 2': () => [horizon(), [[260, 1000], ...bezP([260, 1000], [190, 900], [250, 800], [320, 770]).slice(1), [380, 770], ...bezP([380, 770], [450, 800], [510, 900], [440, 1000]).slice(1), [260, 1000]], [[300, 770], [400, 770]], [[320, 770], [300, 720]], [[380, 770], [400, 720]],
+    arcP(1660, 790, 95, 95, 0, Math.PI), [[1565, 790], [1755, 790]], [[1660, 885], [1660, 965]], [[1600, 990], [1720, 990], [1700, 965], [1620, 965], [1600, 990]]],
+  'Verse 3': () => [horizon(), ...column(250, 600, 1000), ...column(400, 600, 1000), ...column(1650, 600, 1000), ...column(1800, 600, 1000), [[190, 556], [460, 556]], [[1590, 556], [1860, 556]], [[190, 556], [325, 470], [460, 556]], [[1590, 556], [1725, 470], [1860, 556]]],
+  'Verse 4': () => [horizon(), ...tear(1640, 600, 1.3), [[1640, 690], [1640, 700]], [[1640, 740], [1640, 750]], [[1640, 790], [1640, 800]], ...sprout(1640, 1000, 1.5), ...tear(400, 690, 0.8), ...sprout(400, 1000, 1)],
+  'Verse 5': () => [horizon(), [[320, 1150], [960, 820]], [[1730, 1150], [1090, 820]], [[1025, 1150], [1025, 1120]], [[1025, 1060], [1025, 1030]], [[1025, 980], [1025, 960]], ...wagon(1470, 1730, 1000), ...wagon(260, 430, 1000)],
+  'Verse 6': () => [horizon(), arcP(380, 820, 130, 32, 0, Math.PI * 2), [[250, 820], [250, 990]], [[510, 820], [510, 990]], arcP(380, 990, 130, 32, 0, Math.PI), [[270, 820], [270, 650]], [[490, 820], [490, 650]], [[240, 650], [520, 650]], [[380, 650], [380, 760]], arcP(380, 775, 18, 14, 0, Math.PI * 2, 16),
+    ...STARS.flatMap(([x, y, r]) => star(x, y, r))],
+  'Verse 7': () => [horizon(), bezP([180, 1080], [700, 960], [1300, 1100], [1868, 960], 50)],
+  'Verse 8': () => [horizon(), ...[0, 1, 2, 3, 4].flatMap(k => wheat(1560 + k * 55, 1000, 300 + (k % 2) * 40, -40 + k * 22)), [[1540, 880], [1820, 880]], ...[0, 1, 2].flatMap(k => wheat(300 + k * 60, 1000, 260 + (k % 2) * 30, -20 + k * 20))],
+};
+const motifCache = new Map();
+function motifPaths(name) { if (!motifCache.has(name)) { const p = (MOTIFS[name] || (() => []))(); motifCache.set(name, p.map(pts => ({ pts, len: pts.reduce((a, q, i) => i ? a + Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]) : 0, 0) }))); } return motifCache.get(name); }
+function drawMotif(t, sc) {
+  const x = motX; x.clearRect(0, 0, 2048, 1152);
+  const paths = motifPaths(T.sections[sc.sec].name);
+  const out = 1 - eIn(prog(t, sc.end - 0.3, 0.3)); const pulse = beatPulse(t, 0.25);
+  x.lineCap = 'round'; x.lineJoin = 'round'; x.lineWidth = 2.5;
+  paths.forEach((p, i) => {
+    const k = eOut(prog(t, sc.cut + 0.15 + i * Math.min(0.09, 2.2 / paths.length), 1.8)); if (k <= 0 || p.len < 1) return;
+    x.setLineDash([p.len, p.len]); x.lineDashOffset = p.len * (1 - k);
+    x.strokeStyle = i % 5 === 4 ? rgba('aqua', (0.4 + 0.12 * pulse) * out) : rgba('teal', (0.42 + 0.12 * pulse) * out);
+    x.beginPath(); p.pts.forEach((q, j) => j ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1])); x.stroke();
+  });
+  x.setLineDash([]); motTex.needsUpdate = true;
+}
+// two figures embracing, sampled to points
+const FIGN = 7000;
+const figGeo = new THREE.BufferGeometry(); const figPos = new Float32Array(FIGN * 3); figGeo.setAttribute('position', new THREE.BufferAttribute(figPos, 3)); figGeo.setDrawRange(0, 0);
+const figMat = new THREE.PointsMaterial({ size: 0.05, color: new THREE.Color(...RGB.aqua.map(v => v / 255)), transparent: true, opacity: 0.6, depthWrite: false });
+const figPts = new THREE.Points(figGeo, figMat); figPts.frustumCulled = false; figPts.position.set(0, -0.3, -4); figPts.renderOrder = -4; scene.add(figPts);
+const FIG = (() => {
+  const [c, x] = mk2d(1024, 1152); x.fillStyle = '#fff';
+  // two robed figures; the right one leans in, head on the other's shoulder; arms cross each other's backs
+  const robe = (cx, sh, w0, w1, bot, tilt) => { x.beginPath(); x.moveTo(cx - w0 / 2, sh); x.quadraticCurveTo(cx - w0 / 2 - 14, sh + 60, cx - w0 / 2 + 6 + tilt * 0.3, sh + 230);
+    x.lineTo(cx - w1 / 2 + tilt, bot); x.lineTo(cx + w1 / 2 + tilt, bot); x.lineTo(cx + w0 / 2 - 6 + tilt * 0.3, sh + 230); x.quadraticCurveTo(cx + w0 / 2 + 14, sh + 60, cx + w0 / 2, sh); x.closePath(); x.fill(); };
+  robe(420, 420, 190, 250, 1060, -10); robe(625, 440, 180, 240, 1060, 18);
+  x.beginPath(); x.arc(420, 330, 52, 0, 7); x.fill(); x.fillRect(402, 360, 36, 70);            // standing figure: head + neck
+  x.beginPath(); x.arc(535, 372, 50, 0, 7); x.fill();                                         // leaning head resting on the shoulder
+  x.beginPath(); x.moveTo(560, 400); x.lineTo(620, 450); x.lineTo(590, 470); x.lineTo(535, 420); x.closePath(); x.fill();
+  x.lineCap = 'round'; x.strokeStyle = '#fff'; x.lineWidth = 40;
+  x.beginPath(); x.moveTo(690, 470); x.bezierCurveTo(600, 520, 420, 500, 330, 540); x.stroke();   // arm across the back
+  x.beginPath(); x.moveTo(350, 470); x.bezierCurveTo(470, 560, 640, 560, 725, 610); x.stroke();
+  x.beginPath(); x.arc(322, 545, 24, 0, 7); x.fill(); x.beginPath(); x.arc(733, 612, 24, 0, 7); x.fill();  // hands
+  x.globalCompositeOperation = 'destination-out'; x.fillRect(515, 760, 14, 300); x.globalCompositeOperation = 'source-over';  // gap between robes
+  const d = x.getImageData(0, 0, 1024, 1152).data; const tg = [];
+  for (let y = 0; y < 1152; y += 4) for (let xx = (y / 4) % 2 ? 2 : 0; xx < 1024; xx += 4) if (d[(y * 1024 + xx) * 4 + 3] > 128) tg.push([(xx / 1024 - 0.5) * 7.2, -(y / 1152 - 0.5) * 8.1]);
+  const r = rng(11); for (let i = tg.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [tg[i], tg[j]] = [tg[j], tg[i]]; }
+  return tg.slice(0, FIGN).map(p => [p[0], p[1], (r() - 0.5) * 20, (r() - 0.5) * 12, -6 - r() * 8, r()]);
+})();
+const FIG_LINES = T.lines.map((l, i) => i).filter(i => /מְחַבֵּק|נוֹפֵל/.test(T.lines[i].text));
+function drawFigures(t, sc) {
+  figGeo.setDrawRange(0, 0);
+  const li = FIG_LINES.find(i => sc.lines.includes(i)); if (li === undefined) return;
+  const L0 = T.lines[li], L1 = T.lines[Math.min(li + 1, sc.lines[sc.lines.length - 1])];
+  const t0 = T.words[L0.words[0]].t - 0.35, t1 = L1.t1, sceneOut = 1 - eIn(prog(t, sc.end - 0.3, 0.3));
+  if (t < t0 || t > t1 + 1.2) return;
+  const gone = eIn(prog(t, t1 - 0.2, 1.2)); const breathe = 1 + 0.02 * bass(t);
+  for (let i = 0; i < FIG.length; i++) {
+    const p = FIG[i]; const k = eOut(prog(t, t0 + p[5] * 0.6, 0.9)); const dr = Math.sin(t * 1.7 + i) * 0.015;
+    figPos[i * 3] = lerp(p[2], p[0] * breathe, k) + dr; figPos[i * 3 + 1] = lerp(p[3], p[1] * breathe, k) + dr + gone * (1 + p[5] * 3);
+    figPos[i * 3 + 2] = lerp(p[4], 0, k) + gone * (p[5] - 0.5) * 3;
+  }
+  figGeo.attributes.position.needsUpdate = true; figGeo.setDrawRange(0, FIG.length); figMat.opacity = 0.6 * (1 - gone) * sceneOut;
+}
+// key words: wipe-in, bigger pop, a short glow and a beat-length underline
+const KEYS = new Set(['חי', 'יוסף', 'אבי', 'אחי', 'אבינו']);
+const bareW = s => s.replace(/[֑-ׇ]/g, '').replace(/[^א-ת]/g, '');
+const isKey = id => PLUS && KEYS.has(bareW(T.words[id].text));
+function nextBeatAfter(tt) { const i = beatIndex(tt); return i + 1 < beats.length ? beats[i + 1] : tt + 0.45; }
+
 // ---------- verse: teleprompter sheet ----------
 const LYR = { w: 900, f: F_LYR };
 function currentLine(t, sc) { let cur = sc.lines[0]; for (const li of sc.lines) if (T.lines[li].t0 - 0.18 <= t) cur = li; return cur; }
@@ -213,7 +304,15 @@ function drawLyricLine(x, t, li, cx, cy, size, mode) {
     x.save(); x.globalAlpha = a;
     let sc = 1, dy = 0;
     if (mode === 'cur' && s.sung) { const pk = eOut(s.p); sc = lerp(1.12, 1, pk) * (s.active ? 1.035 : 1); dy = (1 - pk) * -10; }
+    const key = mode === 'cur' && s.sung && isKey(it.id);
+    if (key) { const pk = eOut(prog(t, s.wt - 0.04, 0.3)); sc = lerp(1.22, 1, pk) * (s.active ? 1.04 : 1); }
     x.translate(it.x - it.w / 2, it.y + dy); x.scale(sc, sc);
+    if (key) {
+      const rev = eOut(prog(t, s.wt - 0.06, 0.22)), glow = 1 - prog(t, s.wt, 0.6);
+      x.save(); x.beginPath(); x.rect(it.w / 2 + 12 - (it.w + 24) * rev, -size * 1.2, (it.w + 24) * rev, size * 2.4); x.clip();
+      x.shadowColor = rgba('aqua', 0.9); x.shadowBlur = 22 * glow; txt(x, w.text, 0, 0, L.font, rgba(fill)); x.restore();
+      if (!w.quote) { const nb = nextBeatAfter(s.wt); const u = eOut(prog(t, s.wt, Math.max(0.2, nb - s.wt))); x.fillStyle = rgba('mint', 0.9); x.fillRect(it.w / 2 - it.w * u, size * 0.6, it.w * u, 4); }
+    } else
     txt(x, w.text, 0, 0, L.font, rgba(fill));
     if (w.quote && mode !== 'next') { x.fillStyle = rgba('aqua', mode === 'cur' ? 1 : 0.5); x.fillRect(-it.w / 2, size * 0.58, it.w * (mode === 'cur' ? eOut(prog(t, s.wt, 0.4)) : 1), 5); }
     x.restore();
@@ -271,7 +370,9 @@ function drawChorus(t, sc) {
       const s = wordState(t, line, idx0 + k); if (t < s.wt - 0.05) return;
       const pk = eOut(prog(t, s.wt - 0.05, 0.28));
       x.save(); x.globalAlpha = A * pk * (1 - out); x.translate(it.x - it.w / 2, it.y - (1 - pk) * 40); const scl = lerp(1.28, 1, pk); x.scale(scl, scl);
-      txt(x, T.words[it.id].text, 0, 0, L.font, rgba('mint'));
+      if (isKey(it.id)) { x.shadowColor = rgba('aqua', 0.9); x.shadowBlur = 30 * (1 - prog(t, s.wt, 0.7)); }
+      txt(x, T.words[it.id].text, 0, 0, L.font, rgba('mint')); x.shadowBlur = 0;
+      if (isKey(it.id) && !T.words[it.id].quote) { const u = eOut(prog(t, s.wt, Math.max(0.2, nextBeatAfter(s.wt) - s.wt))); x.fillStyle = rgba('mint', 0.9); x.fillRect(it.w / 2 - it.w * u, size * 0.62, it.w * u, 6); }
       if (T.words[it.id].quote) { x.fillStyle = rgba('aqua'); x.fillRect(-it.w / 2, size * 0.62, it.w, 7); }
       x.restore();
     });
@@ -380,6 +481,8 @@ function renderFrame(t) {
   bgMat.uniforms.mood.value = sc.kind === 'chorus' ? 1 : sc.kind === 'inter' ? 0.8 : sc.kind === 'ring' ? 0.55 : 0.3;
   sheet.visible = sc.kind === 'verse' || sc.kind === 'ring'; stage.visible = sc.kind === 'chorus';
   if (sc.kind !== 'chorus') pGeo.setDrawRange(0, 0);
+  motif.visible = PLUS && sc.kind === 'verse'; figGeo.setDrawRange(0, 0);
+  if (PLUS && sc.kind === 'verse') { drawMotif(t, sc); drawFigures(t, sc); }
   const since = t - sc.cut;
   if (sc.kind === 'verse') {
     drawVerseSheet(t, sc);
