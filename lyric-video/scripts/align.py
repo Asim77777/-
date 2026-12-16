@@ -28,6 +28,7 @@ for blk in srt:
 QUOTES = [
     ('וְהַנַּעַר אֵינֶנּוּ', 'וְהַנַּעַר אֵינֶנּוּ', 'בראשית מד, לד'),
     ('אֲנִי יוֹסֵף', 'אֲנִי יוֹסֵף', 'בראשית מה, ג'),
+    ('הַעוֹד אָבִי חָי', 'הַעוֹד אָבִי חָי', 'בראשית מה, ג'),
     ('אַל תֵּעָצְבוּ', 'אַל תֵּעָצְבוּ', 'בראשית מה, ה'),
     ('לְמִחְיָה', 'לְמִחְיָה שְׁלָחַנִי אֱלֹקִים לִפְנֵיכֶם', 'בראשית מה, ה'),
     ('רַב, עוֹד יוֹסֵף', 'רַב, עוֹד יוֹסֵף בְּנִי חָי', 'בראשית מה, כח'),
@@ -57,8 +58,8 @@ for li_i, li in enumerate(lines):
 # ---------- 3. Whisper words ----------
 W = json.load(open('data/whisper_words.json'))
 X = json.load(open('data/whisper_extra.json'))
-W = [w for w in W if not (13 < w['s'] < 31)] + [w for w in X if 13 < w['s'] < 31]
-W = [w for w in W if w['s'] < 236]
+W = [w for w in W if not (13 < w['s'] < 29.9)] + [w for w in X if 13 < w['s'] < 29.9]
+W = [w for w in W if w['s'] < 249]
 W.sort(key=lambda w: w['s'])
 for w in W: w['bare'] = bare(w['w'])
 

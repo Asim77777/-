@@ -5,6 +5,7 @@
 import * as THREE from './vendor/three.module.min.js';
 
 const T = window.TIMING;
+const MODE3D = new URLSearchParams(location.search).get('theme') === 'fusion3d';
 const W = 1920, H = 1080;
 const HEX = { deep: '#213A58', ocean: '#0C6478', teal: '#15919B', cyan: '#09D1C7', aqua: '#46DFB1', mint: '#80EE98' };
 const RGB = Object.fromEntries(Object.entries(HEX).map(([k, h]) => [k, [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16))]));
@@ -91,6 +92,24 @@ const sheetGeo = new THREE.PlaneGeometry(16, 9, 64, 1);
 { const pos = sheetGeo.attributes.position; for (let i = 0; i < pos.count; i++) { const x = pos.getX(i); pos.setZ(i, -(x * x) / (2 * 24)); } pos.needsUpdate = true; }
 const sheet = new THREE.Mesh(sheetGeo, new THREE.MeshBasicMaterial({ map: lyrTex, transparent: true, depthWrite: false }));
 scene.add(sheet);
+// 3D mode: real-looking extrusion = stacked copies of the text plane behind the face, shaded deep→teal
+const extrudeMat = (map, col) => new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, uniforms: { map: { value: map }, col: { value: col }, op: { value: 1 } },
+  vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: 'uniform sampler2D map; uniform vec3 col; uniform float op; varying vec2 v; void main(){ float a = texture2D(map, v).a; if (a < 0.02) discard; gl_FragColor = vec4(col, a * op); }',
+});
+const EXN = 22, EXD = 0.42;
+function extrude(mesh, map) {
+  if (!MODE3D) return;
+  const c0 = vec3('teal'), c1 = vec3('ocean'), c2 = vec3('deep');
+  for (let i = EXN; i >= 1; i--) {
+    const u = i / EXN; const col = u < 0.5 ? c0.clone().lerp(c1, u * 2) : c1.clone().lerp(c2, (u - 0.5) * 2);
+    const m = new THREE.Mesh(mesh.geometry, extrudeMat(map, col)); m.position.z = -EXD * u; m.renderOrder = -1 - i; mesh.add(m);
+  }
+  // a thin teal rim right behind the face reads as a bevel
+  mesh.renderOrder = 1;
+}
+extrude(sheet, lyrTex);
 
 // (c) chorus stage (whizz): floor, volumetric beam, headline plane, particle headline, dust
 const stage = new THREE.Group(); scene.add(stage);
@@ -121,6 +140,7 @@ const beam = new THREE.Mesh(new THREE.ConeGeometry(5.2, 13, 64, 1, true), beamMa
 const [hdC, hdX] = mk2d(2048, 1152); const hdTex = tex(hdC);
 const headline = new THREE.Mesh(new THREE.PlaneGeometry(16, 9), new THREE.MeshBasicMaterial({ map: hdTex, transparent: true, depthWrite: false }));
 stage.add(headline);
+extrude(headline, hdTex);
 const PMAX = 26000;
 const pGeo = new THREE.BufferGeometry(); const pPos = new Float32Array(PMAX * 3); pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3)); pGeo.setDrawRange(0, 0);
 const pMat = new THREE.PointsMaterial({ size: 0.052, color: new THREE.Color(...RGB.mint.map(v => v / 255)), transparent: true, opacity: 1, depthWrite: false });
@@ -263,7 +283,7 @@ function drawChorus(t, sc) {
     for (let i = 0; i < n; i++) {
       const p = tg[i]; const k = eOut(prog(t, t0 - 0.55 + p[5] * 0.35, 0.6));
       const drift = Math.sin(t * 2 + i) * 0.012 * k;
-      pPos[i * 3] = lerp(p[2], p[0], k) + drift; pPos[i * 3 + 1] = lerp(p[3], p[1], k) + yo + drift; pPos[i * 3 + 2] = lerp(p[4], 0, k) + out * (p[5] - 0.5) * 4;
+      pPos[i * 3] = lerp(p[2], p[0], k) + drift; pPos[i * 3 + 1] = lerp(p[3], p[1], k) + yo + drift; pPos[i * 3 + 2] = lerp(p[4], MODE3D ? -(p[5]) * EXD : 0, k) + out * (p[5] - 0.5) * 4;
     }
     pGeo.attributes.position.needsUpdate = true; pGeo.setDrawRange(0, n); pMat.opacity = A * (1 - out * 0.9);
   }
@@ -272,14 +292,14 @@ function drawChorus(t, sc) {
 
 // ---------- ring: words tiled inside a rotating circle (RYSE) + the sung line ----------
 function drawRing(t, sc) {
-  const x = uiX; const cx = W / 2, cy = H / 2 - 40; const R = 300 + 14 * beatPulse(t, 0.2);
+  const x = uiX; const cx = W / 2, cy = H / 2 - 150; const R = 240 + 12 * beatPulse(t, 0.2);
   const k = eOut(prog(t, sc.cut, 0.6)) * (1 - eIn(prog(t, sc.end - 0.3, 0.3)));
   x.save(); x.globalAlpha = k; x.beginPath(); x.arc(cx, cy, R * lerp(0.2, 1, k), 0, Math.PI * 2); x.fillStyle = rgba('ocean'); x.fill(); x.clip();
   x.translate(cx, cy); x.rotate(t * 0.12);
-  const f = `900 74px ${F_LYR}`; const word = 'אָחִי';
+  const f = `900 62px ${F_LYR}`; const word = 'אָחִי';
   for (let r = -6; r <= 6; r++) {
     const dir = r % 2 ? 1 : -1; const off = ((t * 90 * dir) % 300 + 300) % 300; const s = (word + '  ·  ').repeat(8);
-    txt(x, s, -1200 + off, r * 88, f, rgba(r % 3 === 0 ? 'cyan' : 'teal', r % 3 === 0 ? 0.9 : 0.55), 'left');
+    txt(x, s, -1200 + off, r * 74, f, rgba(r % 3 === 0 ? 'cyan' : 'teal', r % 3 === 0 ? 0.9 : 0.55), 'left');
   }
   x.restore();
   // the sung line sits over the ring, on the lyric sheet canvas
@@ -364,15 +384,17 @@ function renderFrame(t) {
   if (sc.kind === 'verse') {
     drawVerseSheet(t, sc);
     // the sheet leans back and turns slowly; a small push on each accented beat
-    const sway = Math.sin(since * 0.35 + sc.idx) * 0.16;
+    const sway = Math.sin(since * 0.35 + sc.idx) * (MODE3D ? 0.3 : 0.16);
     sheet.rotation.set(-0.2 + 0.03 * Math.sin(since * 0.5), sway, 0.02 * Math.sin(since * 0.3)); sheet.position.set(0, 0.25, 0);
     setCam(Math.sin(since * 0.2) * 0.6, 0.4, DIST - 1.2 - 0.25 * bp, 0, 0, 0);
   } else if (sc.kind === 'ring') {
-    drawRing(t, sc); sheet.rotation.set(0, 0, 0); sheet.position.set(0, -2.1, 0.5);
+    drawRing(t, sc); sheet.position.set(0, -2.35, 0.5);
+    if (MODE3D) sheet.rotation.set(-0.32 + 0.04 * Math.sin(since * 0.4), 0.22 * Math.sin(since * 0.3 + sc.idx), 0); else sheet.rotation.set(0, 0, 0);
     setCam(0, 0, DIST - 0.15 * bp, 0, 0, 0);
   } else if (sc.kind === 'chorus') {
     drawChorus(t, sc);
     headline.position.set(0, 0.4, 0); pts.position.copy(headline.position);
+    headline.rotation.set(MODE3D ? -0.12 : 0, MODE3D ? 0.24 * Math.sin(since * 0.33) : 0, 0); pts.rotation.copy(headline.rotation);
     beamMat.uniforms.k.value = (0.16 + 0.10 * bp + 0.08 * e) * eOut(prog(t, sc.cut, 0.6));
     floorMat.uniforms.glow.value = 0.5 * e + 0.5 * bp;
     for (let i = 0; i < DUSTN; i++) { const s = dustSeed[i]; const a = s[0] * Math.PI * 2, rad = Math.sqrt(s[1]) * 4.2; const yy = ((s[2] * 13 + t * (0.2 + s[3] * 0.4)) % 13) - 3.4; const widen = (9.6 - yy) / 13;
@@ -386,7 +408,7 @@ function renderFrame(t) {
   }
   // UI scenes
   if (sc.kind === 'intro') {
-    const b1 = nearestBeat(2.45), bz = nearestBeat(12.6);
+    const b1 = nearestBeat(2.45), bz = nearestBeat(T.sections[0].cut - 1.72);
     const appear = eOut(prog(t, 0.6, 0.9)); const open = eOut(prog(t, b1, 0.9));
     const zoom = eInOut(prog(t, bz, sc.end - bz));
     // dive into the cover: scale around the cover centre
@@ -395,15 +417,14 @@ function renderFrame(t) {
     drawCard(t, W / 2, H / 2 - coverY * scale * eInOut(prog(t, bz, 0.6)), open, scale, appear);
   } else if (sc.kind === 'inter') {
     const k = eOut(prog(t, sc.cut, 0.8)) * (1 - eIn(prog(t, sc.end - 0.35, 0.35)));
-    drawTimeline(t, k, H / 2 + 40, 150, 160, W - 160);
-    txt(uiX, sc.next, W / 2, H / 2 - 230, `300 64px ${F_LYR}`, rgba('mint', k * eOut(prog(t, sc.cut + 0.6, 1))));
+    drawTimeline(t, k, H / 2 + 40, 150, 160, W - 160, false);
     uiX.globalAlpha = k * 0.8; txt(uiX, TRACK, W - 90, H - 70, `400 24px ${F_LYR}`, rgba('aqua'), 'right'); uiX.globalAlpha = 1;
   } else if (sc.kind === 'outro') {
     const back = eOut(prog(t, sc.cut, 1.1));                 // card returns from the cover
-    const close = eInOut(prog(t, 249, 1.2)), gone = eIn(prog(t, 250.6, 0.6));
+    const close = eInOut(prog(t, T.duration - 8.5, 1.2)), gone = eIn(prog(t, T.duration - 6.9, 0.6));
     const scale = lerp(5, 1, back) * lerp(1, 0.9, close);
     drawCard(t, W / 2, H / 2, 1 - close, scale, back * (1 - gone));
-    const end = eOut(prog(t, 251.3, 1.4));
+    const end = eOut(prog(t, T.duration - 6.2, 1.4));
     txt(uiX, 'פָּרָשַׁת וַיִּגַּשׁ', W / 2, H / 2 - 120, `300 60px ${F_LYR}`, rgba('aqua', end));
     uiX.save(); uiX.globalAlpha = end; uiX.translate(W / 2, H / 2 + 40); const s = lerp(0.92, 1, end); uiX.scale(s, s);
     txt(uiX, 'עוֹד אָבִינוּ חַי', 0, 0, `400 190px ${F_HEAD}`, rgba('mint')); uiX.restore();

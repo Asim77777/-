@@ -12,7 +12,7 @@ const FPS = 30;
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
   page.on('pageerror', e => console.error('PAGEERR', e.message));
   page.on('console', m => { if (m.type() === 'error') console.error('CONSOLE', m.text()); });
-  const page_ = theme === 'fusion' ? 'fusion.html' : 'index.html';
+  const page_ = theme.startsWith('fusion') ? 'fusion.html' : 'index.html';
   const url = 'file://' + path.resolve(__dirname, '../engine/' + page_) + '?theme=' + theme;
   await page.goto(url);
   await page.evaluate(() => window.engineReady);

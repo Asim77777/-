@@ -2,3 +2,6 @@ data/*.wav
 data/*.m4a
 out/
 node_modules/
+data_v1/*.wav
+data_v1/*.m4a
+data2/
