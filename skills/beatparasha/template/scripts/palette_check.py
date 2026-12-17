@@ -1,8 +1,10 @@
 # Check that rendered frames only use colours on the segments between palette swatches.
 import sys, numpy as np
 from PIL import Image
-P = np.array([[0x21,0x3A,0x58],[0x0C,0x64,0x78],[0x15,0x91,0x9B],[0x09,0xD1,0xC7],[0x46,0xDF,0xB1],[0x80,0xEE,0x98]], float)
-segs = [(P[i], P[j]) for i in range(6) for j in range(i+1, 6)]
+import os, json
+PAL = (os.environ['PALETTE'].split(',') if os.environ.get('PALETTE') else None) or (json.load(open('data/project.json')).get('palette') if os.path.exists('data/project.json') else None) or ['#213A58','#0C6478','#15919B','#09D1C7','#46DFB1','#80EE98']
+P = np.array([[int(h[i:i+2],16) for i in (1,3,5)] for h in PAL], float)
+segs = [(P[i], P[j]) for i in range(len(P)) for j in range(i+1, len(P))]
 worst = []
 for f in sys.argv[1:]:
     a = np.asarray(Image.open(f).convert('RGB').resize((480, 270)), float).reshape(-1, 3)

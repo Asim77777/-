@@ -98,6 +98,23 @@ S = np.abs(librosa.stft(y, hop_length=hop)); fr = librosa.fft_frequencies(sr=sr)
 voc = librosa.onset.onset_strength(S=librosa.amplitude_to_db(S[(fr > 250) & (fr < 3500)]), sr=sr, hop_length=hop)
 von = librosa.onset.onset_detect(onset_envelope=voc, sr=sr, hop_length=hop, units='time', delta=0.04)
 
+# whisper often starts a word at the previous word's end, absorbing the gap before it.
+# first word of a line: trust the SRT line start when it falls inside the whisper word;
+# any long word: move its start to the strongest vocal onset inside it.
+von_t = np.array(von); von_s = voc[np.clip(librosa.time_to_frames(von_t, sr=sr, hop_length=hop), 0, len(voc)-1)] if len(von_t) else np.array([])
+fixed = 0
+for li in lines:
+    k = li['words'][0]; w = words[k]
+    if 'ws' in w and w['ws'] < li['srt0'] - 0.25 < li['srt0'] < w.get('we', w['ws']) - 0.04:
+        w['ws'] = li['srt0']; fixed += 1
+for w in words:
+    if 'ws' in w and len(w['bare']) <= 3 and w.get('we', 0) - w['ws'] > 0.7:
+        w['ws'] = w['we'] - 0.4; fixed += 1; continue   # a short word cannot take a whole second
+    if 'ws' in w and w.get('we', 0) - w['ws'] > 0.8:
+        m = (von_t > w['ws'] + 0.15) & (von_t < w['we'] - 0.2)
+        if m.any() and von_s[m].max() > 1.5 * (von_s[(von_t >= w['ws'] - 0.1) & (von_t <= w['ws'] + 0.15)].max(initial=0) + 1e-6):
+            w['ws'] = float(von_t[m][np.argmax(von_s[m])]); fixed += 1
+print('late-start fixes', fixed)
 for li in lines:
     ids = li['words']
     # anchors inside this line; else use the SRT window
@@ -132,6 +149,15 @@ for li in lines:
     ids = li['words']
     for a, b in zip(ids, ids[1:]):
         if words[b]['t'] < words[a]['t'] + 0.07: words[b]['t'] = words[a]['t'] + 0.07
+# words squeezed together (whisper merged them into one token): share the span by letter count
+for li_i, li in enumerate(lines):
+    ids = li['words']
+    for q in range(len(ids) - 1):
+        a, b = words[ids[q]], words[ids[q+1]]
+        if b['t'] - a['t'] < 0.12:
+            nxt = words[ids[q+2]]['t'] if q + 2 < len(ids) else max(b.get('we', b['t'] + 0.5), b['t'] + 0.3)
+            la, lb = max(1, len(a['bare'])), max(1, len(b['bare']))
+            b['t'] = a['t'] + (nxt - a['t']) * la / (la + lb)
 for li_i, li in enumerate(lines):
     li['t0'] = words[li['words'][0]]['t']
 for li_i, li in enumerate(lines):
@@ -163,7 +189,7 @@ out = {
     'sections': [{k: s[k] for k in ('name', 'cut', 't0', 't1', 'lines')} for s in sections if s['lines']],
     'lines': [{'t0': l['t0'], 't1': l['t1'], 'sungEnd': l['sungEnd'], 'section': l['section'],
                'words': l['words'], 'text': ' '.join(words[k]['text'] for k in l['words'])} for l in lines],
-    'project': {k: CFG.get(k) for k in ('title', 'parasha', 'cover', 'hook', 'ringWord', 'keyWords', 'embraceWords', 'motifs')},
+    'project': {k: CFG.get(k) for k in ('title', 'parasha', 'cover', 'hook', 'ringWord', 'keyWords', 'embraceWords', 'motifs', 'palette')},
     'words': [{'text': w['text'], 't': round(w['t'], 3), 'line': w['line'], 'quote': w['quote'],
                'qs': w['qs'], 'qe': w['qe']} for w in words],
 }

@@ -137,3 +137,10 @@ Read this when a change is requested.
 - **Player card:** `drawCard`.
 - **Post shader:** a vertical stretch blur, plus an iris ring at each cut.
 - **Chromium flags:** `--use-angle=swiftshader --enable-unsafe-swiftshader`. They are already in `render.js`.
+
+## Alternative look: the "sunset" engine (5 themes)
+`engine/sunset.js` + `sunset.html` is a Canvas2D engine made for "שִׁבְטֵי יָהּ" (פרשת ויחי). It mixes three motion languages: Big Titles (giant stacked words, offset shadows, echoes, split panels, word wall), Gravel Pit (torn paper labels, grain, rotated tags) and Explosive text (slam-in, palette split, debris, stacked lines, shake). Themes: `bold`, `collage`, `explosive`, `sunset3d`, `minimal`.
+- Render: `THEMES="bold collage explosive sunset3d minimal" scripts/render_all.sh`.
+- The palette is hard-coded in `PAL` in sunset.js. Put the same swatches in `project.json` → `palette` so that `palette_check.py` tests against them.
+- `keyWords`: the first 12 are used as the tribe wall (intro, interludes, outro) and as the giant background word in verses.
+- align.py also corrects word starts that Whisper placed too early (the SRT line start, short words, long words → the strongest onset) and spreads out merged words.

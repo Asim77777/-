@@ -1,0 +1,4 @@
+data/*.wav
+data/*.m4a
+out/
+node_modules
