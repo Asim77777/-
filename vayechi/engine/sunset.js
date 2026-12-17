@@ -487,15 +487,14 @@ function transition(t) {
   }
 }
 
-// ---------- fusion12: Bold (1) x Collage (2), with a cut-paper picture for every tribe ----------
-// Verse: torn cream half-panel (side flips per tribe, re-pasted per line), heavy titles wiped in and
-// inverted inside the panel, the tribe's cut-paper card pasted on the other half with a taped label.
-// Chorus: a torn cream sheet over a border of small tribe cards; lines slam in and stack.
-// Intro / interludes: a wall of the twelve cards lit beat by beat; outro: the cards gather into one collage.
+// ---------- fusion12: Bold (1) x Collage (2) — giant tribe names, a live 2.5D camera, ink-stamped key words ----------
+// Verse: torn cream half-panel (side flips per tribe, re-pasted per line) holding heavy blue titles;
+//   on the blue half the tribe's name, huge and cropped, assembled from flying paper scraps.
+// Chorus: a torn cream sheet between two paper strips where the twelve names scroll.
+// Intro / interludes / outro: a wall of twelve paper name labels, one stamped per beat.
+// Camera: every layer sits at a depth; slow breathing drift, a punch on strong beats and stamps, a push on cuts.
 const tribeIdx = text => { const k = keyOf(text); return k ? TRIBE_BARE.indexOf(k) : -1; };
-// per line: the tribes named in it (with their sung times)
 const lineTribes = T.lines.map(l => l.words.map(k => ({ idx: tribeIdx(T.words[k].text), t: T.words[k].t })).filter((x, i, arr) => x.idx >= 0 && arr.findIndex(y => y.idx === x.idx) === i));
-// per scene: groups of tribes, each starting at the cut of the line that names them
 let groupCount = 0;
 for (const sc of scenes) {
   if (!sc.lines) continue;
@@ -504,6 +503,8 @@ for (const sc of scenes) {
   sc.groups.forEach((g, i) => { g.end = i + 1 < sc.groups.length ? sc.groups[i + 1].cut : sc.end; });
 }
 const groupAt = (sc, t) => { let g = null; for (const x of sc.groups || []) if (x.cut <= t) g = x; return g; };
+const KEY_TIMES = T.words.filter(w => keyOf(w.text)).map(w => w.t);
+function stampPulse(t) { let p = 0; for (const k of KEY_TIMES) { const d = t - k; if (d >= 0 && d < 0.5) p = Math.max(p, Math.exp(-d / 0.11)); } return p; }
 
 function labelPaper(text, s = 1) {
   const fs = 62, w = measure(fontStr(400, fs, F.grunge), text) + 64;
@@ -512,121 +513,182 @@ function labelPaper(text, s = 1) {
   txt(text, 0, 3, fs, F.grunge, 400, col('cream'));
   ctx.restore(); tape(w / 2 * Math.max(0.7, s) - 8, -30, 0.5, 90, 26);
 }
-function regMarks() {
-  ctx.save(); ctx.strokeStyle = col('cream', 0.5); ctx.lineWidth = 1.6;
-  for (const [x, y] of [[54, 54], [W - 54, 54], [54, H - 54], [W - 54, H - 54]]) {
-    ctx.beginPath(); ctx.arc(x, y, 13, 0, Math.PI * 2); ctx.moveTo(x - 24, y); ctx.lineTo(x + 24, y); ctx.moveTo(x, y - 24); ctx.lineTo(x, y + 24); ctx.stroke();
-  }
-  ['blue', 'rose', 'peach', 'sand', 'cream'].forEach((k, i) => { ctx.fillStyle = col(k); ctx.fillRect(W - 300 + i * 30, 44, 24, 18); });
-  ctx.strokeStyle = col('cream', 0.5); ctx.strokeRect(W - 300, 44, 144, 18);
-  ctx.restore();
-}
-function bg12(t) {
-  ctx.fillStyle = col('blue'); ctx.fillRect(0, 0, W, H);
-  ctx.save(); ctx.globalAlpha = 0.2; ctx.drawImage(CRUMPLE, 0, 0, W, H); ctx.restore();
-  grain('cream', t, 0.5); regMarks();
-}
 const mis = t => strongPulse(t, 0.12) * 6;     // misregistration kick on strong downbeats only
 
-// torn-paper bits thrown out of a key word
-function paperBits(cx, cy, size, t0, t, seed, keys, n = 14, power = 1, life = 0.8) {
-  const dt = t - t0; if (dt < 0 || dt > life) return;
+// ---------- camera ----------
+function cam(t, sc) {
+  const s = t * Math.PI * 2 / 8.3;
+  const push = sc.idx > 0 ? 0.06 * (1 - eOut(prog(t, sc.cut, 0.35))) : 0;
+  return { x: 12 * Math.sin(s * 0.7), y: 8 * Math.cos(s * 0.9), z: 0.015 * (1 + Math.sin(s)) + 0.025 * strongPulse(t, 0.14) + 0.02 * stampPulse(t) + push, rot: 0.007 * Math.sin(s * 0.5) };
+}
+function layer(c, depth, fn) {
+  ctx.save(); ctx.translate(W / 2 + c.x * depth, H / 2 + c.y * depth); ctx.rotate(c.rot * depth); const k = 1 + c.z * depth; ctx.scale(k, k); ctx.translate(-W / 2, -H / 2);
+  fn(); ctx.restore();
+}
+function bg12(t) {
+  ctx.fillStyle = col('blue'); ctx.fillRect(-120, -120, W + 240, H + 240);
+  ctx.save(); ctx.globalAlpha = 0.2; ctx.drawImage(CRUMPLE, -60, -40, W + 120, H + 80); ctx.restore();
+  grain('cream', t, 0.5);
+}
+
+// paper scraps flying out of (or, with converge, into) a point
+function paperBits(cx, cy, size, t0, t, seed, keys, n = 14, power = 1, life = 0.8, converge = false) {
+  const dt = converge ? life - (t - (t0 - life)) : t - t0; if (dt < 0 || dt > life || (converge && t > t0)) return;
   const r = rng(seed + 77), k = dt / life;
   for (let i = 0; i < n; i++) {
     const a = r() * Math.PI * 2, sp = (240 + r() * 700) * power, spin = (r() - 0.5) * 9;
-    const x = cx + Math.cos(a) * sp * dt * (1 - dt * 0.5), y = cy + Math.sin(a) * sp * dt * 0.7 + 650 * dt * dt, s = size * (0.06 + r() * 0.08);
-    ctx.save(); ctx.translate(x, y); ctx.rotate(r() * 6 + spin * dt); ctx.globalAlpha = 1 - eIn(k);
+    const x = cx + Math.cos(a) * sp * dt * (1 - dt * 0.5), y = cy + Math.sin(a) * sp * dt * 0.7 + (converge ? 0 : 650 * dt * dt), s = size * (0.06 + r() * 0.08);
+    ctx.save(); ctx.translate(x, y); ctx.rotate(r() * 6 + spin * dt); ctx.globalAlpha = converge ? clamp(1.4 - k) : 1 - eIn(k);
     ctx.beginPath(); for (let v = 0; v < 6; v++) { const ang = v / 6 * Math.PI * 2, rr = s * (0.6 + r() * 0.5); v ? ctx.lineTo(Math.cos(ang) * rr, Math.sin(ang) * rr * 0.7) : ctx.moveTo(Math.cos(ang) * rr, Math.sin(ang) * rr * 0.7); }
     ctx.closePath(); ctx.fillStyle = col(keys[i % keys.length]); ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = col('cream', 0.8); ctx.stroke(); ctx.restore();
   }
 }
 
-function verse12(sc, t) {
-  bg12(t);
-  const st = lineState(sc, t), g = groupAt(sc, t), side = g ? g.side : (sc.groups && sc.groups.length ? -sc.groups[0].side : -1);
-  const n = st.words.length;
-  // which side the panel is on, and when it last flipped
-  const flipAt = g ? g.cut : sc.cut;
-  const slide = eOut(prog(t, flipAt - 0.02, 0.28)), nudge = (1 - eOut(prog(t, st.cut - 0.02, 0.2))) * 34;
-  const edge = W / 2 + side * (nudge - (1 - slide) * W * 0.55);
-  const px0 = side > 0 ? edge : -60, px1 = side > 0 ? W + 60 : edge;
-  // cards: previous group tearing off, current group pasting on
-  const cardX = side > 0 ? W * 0.25 : W * 0.75;
-  for (const gg of sc.groups || []) {
-    if (t < gg.items[0].t - 0.1 || t > gg.end + 0.2) continue;
-    const cx = gg.side > 0 ? W * 0.25 : W * 0.75, two = gg.items.length > 1;
-    gg.items.forEach((it, j) => {
-      const r = rng(gg.li * 11 + j), ang = (r() - 0.5) * 0.06 + (two ? (j ? 0.07 : -0.06) : 0);
-      drawTribe(it.idx, cx + (two ? (j ? 120 : -120) : 0), H * 0.55 + (two ? (j ? 90 : -60) : 0), two ? 1.12 : 1.5, t, it.t - 0.04,
-        { tOut: gg.end - 0.02, angle: ang, label: TRIBES[it.idx], sway: 1 });
-    });
+// ---------- ink stamp for key words ----------
+function stamp(item, t, o) {
+  const w = item.word, t0 = w.t - 0.04, r = rng(w.k * 13 + 7);
+  if (t < t0 - 0.07) { if (o.outline) txt(w.text, item.x, item.y, item.size, o.fam, o.weight, null, { stroke: col(o.outline, 0.22), lw: Math.max(1.5, item.size * 0.012) }); return; }
+  const pre = prog(t, t0 - 0.07, 0.07), land = eOut(prog(t, t0, 0.09)), s = t < t0 ? 1.12 : lerp(1.12, 1, land);
+  ctx.save(); ctx.translate(item.x, item.y); ctx.scale(s, s);
+  if (t < t0) { // lifted above the page: wide soft shadow
+    ctx.globalAlpha = pre; txt(w.text, 16, 22, item.size, o.fam, o.weight, col('blue', 0.25)); txt(w.text, 0, 0, item.size, o.fam, o.weight, col(o.fill)); ctx.restore(); return;
   }
-  // before any tribe: the twelve sons gathered, fanned like a hand of cards
-  if (!g && sc.groups) {
-    const b0 = Math.max(0, beatIndex(sc.cut));
-    for (let i = 0; i < 12; i++) { const ti = beats[b0 + i] ?? sc.cut; const a = (i - 5.5) * 0.085;
-      ctx.save(); ctx.translate(cardX, H * 0.62 + 420); ctx.rotate(a); drawTribe(i, 0, -440, 0.82, t, ti, { tOut: (sc.groups[0] ? sc.groups[0].cut : sc.end) - 0.02, angle: 0 }); ctx.restore(); }
-  }
-  // the panel
-  ctx.save(); tornPath(st.li * 7 + 1, px0, -60, px1, H + 60, 16, 26); ctx.fillStyle = col('blue', 0.35); ctx.translate(side > 0 ? -10 : 10, 0); ctx.fill(); ctx.restore();
-  paper(st.li * 7 + 1, px0, -60, px1, H + 60, 'cream', { amp: 16, crumple: 0.4, fibre: 'sand' });
-  // the words: heavy blue titles set inside the cream panel
-  const items = layout(st.words, { fam: F.heavy, weight: 900, maxW: W * 0.4, maxH: H * 0.7, rows: n <= 2 ? n : n <= 4 ? 2 : 3, uniform: false, maxSize: 220 });
-  const dx = side * W * 0.25 + side * nudge; items.forEach(it => it.x += dx);
-  const m = mis(t);
-  items.forEach(it => { const key = keyOf(it.word.text); wipeIn(it, t, { fam: F.heavy, weight: 900, fill: key ? 'rose' : 'blue', shadow: 'peach', outline: 'blue', outlineA: 0.22, mis: m }); });
-  items.forEach(it => { if (keyOf(it.word.text)) paperBits(it.x, it.y, it.size * 1.3, it.word.t, t, it.word.k, ['peach', 'rose', 'sand'], 14, 1); });
-}
-
-// chorus border: small two-tone cards peeking from under the sheet
-const BORDER = (() => { const r = rng(5150), out = []; for (let i = 0; i < 12; i++) { const top = i < 6, k = i % 6; out.push({ i, x: W * (0.1 + k * 0.16) + (r() - 0.5) * 50, y: top ? 96 + r() * 20 : H - 96 - r() * 20, a: (r() - 0.5) * 0.3 }); } return out; })();
-function chorus12(sc, t) {
-  bg12(t);
-  const st = lineState(sc, t);
-  BORDER.forEach((c, j) => drawTribe(c.i, c.x, c.y, 0.42, t, sc.cut + 0.05 + j * 0.045 + (j % 3) * 0.015, { angle: c.a, mono: c.i % 2 ? 'blue' : 'rose', label: null }));
-  const sp = eOut(prog(t, sc.cut - 0.02, 0.32)), r = rng(sc.idx);
-  ctx.save(); ctx.translate(W / 2, H / 2 + (1 - sp) * H * 0.9); ctx.rotate(-0.018 + r() * 0.02 + (1 - sp) * 0.06);
-  paper(sc.idx * 3 + 1, -W * 0.4, -H * 0.36, W * 0.4, H * 0.36, 'cream', { amp: 14, shadow: col('blue', 0.45), fibre: 'sand', crumple: 0.4 });
-  ctx.restore();
-  tape(W * 0.12, H * 0.15, -0.6); tape(W * 0.88, H * 0.85, -0.6);
-  ctx.save(); ctx.translate(W * 0.81, H * 0.17); ctx.rotate(0.1); paper(91, -150, -40, 150, 40, 'rose', { amp: 6, crumple: 0.5 }); txt(P.title, 0, 2, 54, F.grunge, 400, col('cream')); ctx.restore();
-  if (sp < 0.85) return;
-  const m = mis(t);
-  for (let b = Math.max(0, st.i - 2); b <= st.i; b++) {
-    const li = sc.lines[b], ws = T.lines[li].words.map(k => ({ ...T.words[k], text: clean(T.words[k].text), k }));
-    const mv = b < st.i ? eOut(prog(t, lineCut[sc.lines[b + 1]], 0.24)) + (st.i - b - 1) : 0;
-    const items = layout(ws, { fam: F.heavy, weight: 900, maxW: W * 0.7, maxH: H * 0.42, rows: ws.length <= 3 ? 1 : 2, maxSize: 200, cy: H * 0.54 - mv * 210 });
-    if (b < st.i && mv > 1.6) continue;
-    ctx.save(); ctx.globalAlpha = b === st.i ? 1 : clamp(0.5 - 0.3 * (mv - 1)) * 0.55;
-    items.forEach(it => { const key = keyOf(it.word.text); slam(it, t, { fam: F.heavy, weight: 900, fill: key ? 'rose' : 'blue', shadow: 'peach', from: 2.2, splitA: 'rose', splitB: 'sand', trail: 'blue', mis: m });
-      if (b === st.i && key) paperBits(it.x, it.y, it.size * 1.4, it.word.t, t, it.word.k, ['rose', 'peach', 'blue'], 18, 1.2); });
+  // blot of ink next to the word
+  const bp = eOut(prog(t, t0, 0.16)); ctx.fillStyle = col(o.ink, 0.55);
+  for (let b = 0; b < 4; b++) { const bx = (r() - 0.2) * item.w * 0.6 - item.w * 0.45, by = item.size * (0.25 + r() * 0.3), br = item.size * (0.03 + r() * 0.06) * bp; ctx.beginPath(); ctx.ellipse(bx, by, br * 1.3, br, r() * 3, 0, Math.PI * 2); ctx.fill(); }
+  // ink bled into the paper: a soft halo of offset copies
+  for (let q = 0; q < 6; q++) { const a = q / 6 * Math.PI * 2 + r(), d = item.size * 0.018; txt(w.text, Math.cos(a) * d, Math.sin(a) * d, item.size, o.fam, o.weight, col(o.ink, 0.22)); }
+  txt(w.text, 0, 0, item.size, o.fam, o.weight, col(o.fill));
+  // worn print: paper showing through the ink
+  ctx.fillStyle = col(o.paper || 'cream'); for (let q = 0; q < 55; q++) ctx.fillRect((r() - 0.5) * item.w, (r() - 0.5) * item.size * 0.8, 1 + r() * 3, 1 + r() * 2);
+  // official stamp frame around tribe names
+  if (o.frame) {
+    const fp = eOut(prog(t, t0, 0.12)), fs = lerp(1.15, 1, fp), ang = (r() < 0.5 ? -1 : 1) * (0.035 + r() * 0.035);
+    ctx.save(); ctx.rotate(ang); ctx.scale(fs, fs); ctx.globalAlpha = fp; ctx.strokeStyle = col(o.ink, 0.85);
+    const hw = item.w / 2 + item.size * 0.22, hh = item.size * 0.72;
+    ctx.lineWidth = 5; ctx.strokeRect(-hw, -hh, hw * 2, hh * 2); ctx.lineWidth = 2; ctx.strokeRect(-hw + 11, -hh + 11, hw * 2 - 22, hh * 2 - 22);
     ctx.restore();
   }
+  ctx.restore();
+}
+function drawWord(it, t, ctxOpts) {
+  const key = keyOf(it.word.text);
+  if (key) stamp(it, t, { fam: F.heavy, weight: 900, fill: 'rose', ink: 'rose', outline: 'blue', frame: TRIBE_BARE.includes(key), paper: ctxOpts.paper });
+  else ctxOpts.plain(it);
 }
 
-// the twelve cards as a wall (lit one per beat) or gathered into a collage
-const WALL = TRIBES.map((_, i) => { const c = i % 4, rr = Math.floor(i / 4), r = rng(i + 303); return { x: W - W * 0.1 - (W * 0.8 / 4) * (c + 0.5), y: H * 0.2 + (H * 0.64 / 3) * (rr + 0.5) + 10, a: (r() - 0.5) * 0.1 }; });
-const PILE = TRIBES.map((_, i) => { const r = rng(i + 808), a = i / 12 * Math.PI * 2 + 0.3; return { x: W / 2 + Math.cos(a) * (560 + r() * 120), y: H / 2 + Math.sin(a) * (300 + r() * 60), a: (r() - 0.5) * 0.5 }; });
-function wall12(t, t0, { gather = null, stagger = 0 } = {}) {
-  const b0 = Math.max(0, beatIndex(t0));
-  WALL.forEach((w, i) => {
-    let x = w.x, y = w.y, a = w.a, s = 0.56;
-    if (gather != null) { const k = (x => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2)(prog(t, gather + i * 0.03, 0.7)); x = lerp(x, PILE[i].x, k); y = lerp(y, PILE[i].y, k); a = lerp(a, PILE[i].a, k); s = lerp(0.56, 0.64, k); }
-    drawTribe(i, x, y, s, t, stagger ? t0 + i * stagger + (i % 3) * 0.012 : (beats[b0 + i] ?? t0), { angle: a, label: TRIBES[i] });
+// ---------- giant tribe name on the blue half ----------
+function giantName(name, cx, cy, size, side, t, tIn, tOut, seed) {
+  if (t < tIn - 0.4 || t > tOut + 0.2) return;
+  paperBits(cx, cy, size * 0.9, tIn, t, seed, ['cream', 'sand', 'peach', 'rose'], 26, 0.9, 0.38, true);
+  if (t < tIn) return;
+  size = Math.min(size, size * (W * 0.43) / measure(fontStr(900, size, F.heavy), name));
+  const p = eOut(prog(t, tIn, 0.3)), q = clamp((t - tOut) / 0.18), out = q * q * q;
+  ctx.save(); ctx.translate(cx - side * out * 200, cy - out * 360); ctx.rotate(out * 0.4 * side); ctx.globalAlpha = 1 - out;
+  const drift = (t - tIn) * 9 * side;
+  for (let e = 2; e >= 1; e--) { txt(name, drift, -e * size * 0.74, size, F.heavy, 900, null, { stroke: col('cream', 0.22 / e), lw: 2.5 }); txt(name, drift, e * size * 0.74, size, F.heavy, 900, null, { stroke: col('cream', 0.22 / e), lw: 2.5 }); }
+  const wpx = measure(fontStr(900, size, F.heavy), name) + size * 0.3;
+  ctx.save(); ctx.beginPath(); ctx.rect(drift + wpx / 2 - wpx * p, -size, wpx * p + 4, size * 2); ctx.clip();
+  txt(name, drift + 22, 26, size, F.heavy, 900, col('rose', 0.9));
+  txt(name, drift, 0, size, F.heavy, 900, mix('blue', 'cream', 0.78));
+  ctx.restore(); ctx.restore();
+}
+
+function verse12(sc, t, c) {
+  const st = lineState(sc, t), g = groupAt(sc, t), side = g ? g.side : (sc.groups && sc.groups.length ? -sc.groups[0].side : -1);
+  const n = st.words.length, flipAt = g ? g.cut : sc.cut;
+  const slide = eOut(prog(t, flipAt - 0.02, 0.28)), nudge = (1 - eOut(prog(t, st.cut - 0.02, 0.2))) * 34;
+  const edge = W / 2 + side * (nudge - (1 - slide) * W * 0.55);
+  const px0 = side > 0 ? edge : -80, px1 = side > 0 ? W + 80 : edge;
+  layer(c, 0.3, () => bg12(t));
+  // giant names, deeper than the panel
+  layer(c, 0.55, () => {
+    const gs = sc.groups || [];
+    for (const gg of gs) {
+      const hx = gg.side > 0 ? W * 0.25 : W * 0.75, two = gg.items.length > 1;
+      gg.items.forEach((it, j) => {
+        const nm = TRIBES[it.idx], size = two ? 330 : 470;
+        giantName(nm, hx, two ? H * (j ? 0.72 : 0.33) : H * 0.52, size, gg.side, t, it.t - 0.04, gg.end - 0.02, gg.li * 5 + j);
+      });
+    }
+    if (!g) { const hx = side > 0 ? W * 0.25 : W * 0.75; giantName(P.title, hx, H * 0.52, 360, side, t, sc.cut + 0.1, (gs[0] ? gs[0].cut : sc.end) - 0.02, sc.idx * 9); }
+  });
+  // the panel, lifted off the background
+  layer(c, 0.85, () => {
+    ctx.save(); ctx.translate(side > 0 ? -16 : 16, 10); tornPath(st.li * 7 + 1, px0, -80, px1, H + 80, 16, 26); ctx.fillStyle = col('blue', 0.45); ctx.fill(); ctx.restore();
+    paper(st.li * 7 + 1, px0, -80, px1, H + 80, 'cream', { amp: 16, crumple: 0.4, fibre: 'sand' });
+  });
+  layer(c, 1.0, () => {
+    const items = layout(st.words, { fam: F.heavy, weight: 900, maxW: W * 0.4, maxH: H * 0.7, rows: n <= 2 ? n : n <= 4 ? 2 : 3, uniform: false, maxSize: 220 });
+    const dx = side * W * 0.25 + side * nudge; items.forEach(it => it.x += dx);
+    const m = mis(t);
+    items.forEach(it => drawWord(it, t, { paper: 'cream', plain: it => wipeIn(it, t, { fam: F.heavy, weight: 900, fill: 'blue', shadow: 'peach', outline: 'blue', outlineA: 0.22, mis: m }) }));
   });
 }
-function dim(a) { if (a > 0) { ctx.fillStyle = col('blue', a); ctx.fillRect(0, 0, W, H); } }
+
+// paper strip with the twelve names scrolling
+const MARQ = TRIBES.join('   ·   ') + '   ·   ';
+function marquee(y, dir, t, seed) {
+  paper(seed, -80, y - 46, W + 80, y + 46, 'sand', { amp: 9, crumple: 0.5, fibre: 'cream', shadow: col('blue', 0.35) });
+  ctx.save(); tornPath(seed, -80, y - 46, W + 80, y + 46, 9); ctx.clip();
+  const wpx = measure(fontStr(900, 46, F.heavy), MARQ); let x = ((t * 70 * dir) % wpx + wpx) % wpx;
+  for (let k = -1; k <= Math.ceil(W / wpx) + 1; k++) txt(MARQ, x + k * wpx - wpx / 2, y + 3, 46, F.heavy, 900, col('blue'), {});
+  ctx.restore();
+}
+function chorus12(sc, t, c) {
+  const st = lineState(sc, t);
+  layer(c, 0.3, () => bg12(t));
+  const sp = eOut(prog(t, sc.cut - 0.02, 0.32)), r = rng(sc.idx);
+  layer(c, 0.6, () => { const k = eOut(prog(t, sc.cut, 0.3)); ctx.save(); ctx.translate((1 - k) * -W, 0); marquee(78, 1, t, 31); ctx.restore(); ctx.save(); ctx.translate((1 - k) * W, 0); marquee(H - 78, -1, t, 37); ctx.restore(); });
+  layer(c, 0.85, () => {
+    ctx.save(); ctx.translate(W / 2, H / 2 + (1 - sp) * H * 0.9); ctx.rotate(-0.018 + r() * 0.02 + (1 - sp) * 0.06);
+    paper(sc.idx * 3 + 1, -W * 0.4, -H * 0.33, W * 0.4, H * 0.33, 'cream', { amp: 14, shadow: col('blue', 0.45), fibre: 'sand', crumple: 0.4 });
+    ctx.restore();
+    if (sp > 0.6) { tape(W * 0.12, H * 0.19, -0.6); tape(W * 0.88, H * 0.81, -0.6); }
+  });
+  if (sp < 0.85) return;
+  layer(c, 1.0, () => {
+    const m = mis(t);
+    for (let b = Math.max(0, st.i - 2); b <= st.i; b++) {
+      const li = sc.lines[b], ws = T.lines[li].words.map(k => ({ ...T.words[k], text: clean(T.words[k].text), k }));
+      const mv = b < st.i ? eOut(prog(t, lineCut[sc.lines[b + 1]], 0.24)) + (st.i - b - 1) : 0;
+      if (b < st.i && mv > 1.6) continue;
+      const items = layout(ws, { fam: F.heavy, weight: 900, maxW: W * 0.7, maxH: H * 0.4, rows: ws.length <= 3 ? 1 : 2, maxSize: 190, cy: H * 0.54 - mv * 200 });
+      ctx.save(); ctx.globalAlpha = b === st.i ? 1 : clamp(0.5 - 0.3 * (mv - 1)) * 0.55;
+      items.forEach(it => drawWord(it, t, { paper: 'cream', plain: it => slam(it, t, { fam: F.heavy, weight: 900, fill: 'blue', shadow: 'peach', from: 2.2, splitA: 'rose', splitB: 'sand', trail: 'blue', mis: m }) }));
+      ctx.restore();
+    }
+  });
+}
+
+// wall of twelve paper name labels, one stamped onto the board per beat (or quickly, staggered)
+const WALL = TRIBES.map((_, i) => { const cc = i % 4, rr = Math.floor(i / 4), r = rng(i + 303); return { x: W - W * 0.12 - (W * 0.76 / 4) * (cc + 0.5) + (r() - 0.5) * 30, y: H * 0.2 + (H * 0.6 / 3) * (rr + 0.5), a: (r() - 0.5) * 0.14, k: ['cream', 'sand', 'peach'][i % 3] }; });
+function wall12(t, t0, stagger = 0) {
+  const b0 = Math.max(0, beatIndex(t0));
+  WALL.forEach((w, i) => {
+    const tIn = stagger ? t0 + i * stagger + (i % 3) * 0.012 : (beats[b0 + i] ?? t0); if (t < tIn - 0.07) return;
+    const pre = t < tIn, s = pre ? 1.14 : lerp(1.14, 1, eOut(prog(t, tIn, 0.1)));
+    const fs = 86, wd = measure(fontStr(400, fs, F.grunge), TRIBES[i]) + 80;
+    ctx.save(); ctx.translate(w.x + (pre ? -10 : 0), w.y + (pre ? -14 : 0)); ctx.rotate(w.a); ctx.scale(s, s); ctx.globalAlpha = pre ? prog(t, tIn - 0.07, 0.07) : 1;
+    paper(i * 19 + 5, -wd / 2, -62, wd / 2, 62, w.k, { amp: 7, shadow: col('blue', pre ? 0.2 : 0.4), crumple: 0.5 });
+    txt(TRIBES[i], 0, 4, fs, F.grunge, 400, col('blue'));
+    ctx.restore();
+    if (!pre) tape(w.x + wd / 2 - 14, w.y - 50, 0.55, 86, 24);
+  });
+}
+function dim(a) { if (a > 0) { ctx.fillStyle = col('blue', a); ctx.fillRect(-100, -100, W + 200, H + 200); } }
 
 function frame12(sc, t) {
-  if (sc.kind === 'verse') return verse12(sc, t);
-  if (sc.kind === 'chorus') return chorus12(sc, t);
-  bg12(t);
-  if (sc.kind === 'intro') { wall12(t, 0.1); dim(0.62 * eOut(prog(t, introSlam, 0.3))); title(t, introSlam, sc.end); }
-  else if (sc.kind === 'inter') wall12(t, sc.cut);
+  const c = cam(t, sc);
+  if (sc.kind === 'verse') return verse12(sc, t, c);
+  if (sc.kind === 'chorus') return chorus12(sc, t, c);
+  layer(c, 0.3, () => bg12(t));
+  if (sc.kind === 'intro') { layer(c, 0.7, () => { wall12(t, 0.1); dim(0.78 * eOut(prog(t, introSlam, 0.3))); }); layer(c, 1.0, () => title(t, introSlam, sc.end)); }
+  else if (sc.kind === 'inter') layer(c, 0.7, () => wall12(t, sc.cut));
   else if (sc.kind === 'outro') {
     const tIn = beats[Math.min(beats.length - 1, beatIndex(sc.cut) + 4)];
-    wall12(t, sc.cut, { gather: sc.cut + 1.0, stagger: 0.05 }); dim(0.45 * eOut(prog(t, tIn, 0.3)));
-    title(t, tIn, T.duration, { exit: false });
+    layer(c, 0.7, () => { wall12(t, sc.cut, 0.06); dim(0.74 * eOut(prog(t, tIn, 0.3))); });
+    layer(c, 1.0, () => title(t, tIn, T.duration, { exit: false }));
     const f = prog(t, T.duration - 1.6, 1.4); if (f > 0) { ctx.fillStyle = col('blue', eIn(f)); ctx.fillRect(0, 0, W, H); }
   }
 }

@@ -144,4 +144,11 @@ Read this when a change is requested.
 - The palette is hard-coded in `PAL` in sunset.js. Put the same swatches in `project.json` → `palette` so that `palette_check.py` tests against them.
 - `keyWords`: the first 12 are used as the tribe wall (intro, interludes, outro) and as the giant background word in verses.
 - align.py also corrects word starts that Whisper placed too early (the SRT line start, short words, long words → the strongest onset) and spreads out merged words.
-- Theme `fusion12` (the approved "Bold × Collage" mix): a torn cream half-panel that switches side for each tribe, with heavy titles inside it; a cut-paper card for each tribe (`engine/tribes.js`: flat palette pieces, hand-cut edges, halftone, tape, a name tag at the bottom); in the chorus, a torn sheet over a border of small cards; at the start and in interludes, a wall of the 12 cards; at the end, the cards gather into one collage. Lines whose subject is a tribe should open with the tribe's name (as with "וְיִשָּׂשכָר" — the user asked to move it to the start of the line).
+- Theme `fusion12` (the approved "Bold × Collage" mix), version 2. The user rejected the tribe illustrations: don't draw pictures for the tribes. Also don't use print marks (corner circles, a palette swatch strip).
+  - A torn cream half-panel switches side for each tribe; the line's words sit inside it.
+  - On the blue half, the tribe's name, huge. It is assembled from paper scraps that fly in, revealed with a wipe and drawn with echoes. Its size is capped at 43% of the width so it is never cut off.
+  - A live 2.5D camera: `cam`/`layer` with depth per layer, slow breathing, a punch on strong beats, and a push in on each cut.
+  - Key words are stamped in ink (`stamp`): lifted, slammed down, ink bleeding into the paper, splatter and wear marks, and a stamp frame around tribe names.
+  - In the chorus, a torn sheet between two marquee strips of the 12 names.
+  - In the opening, interludes and ending, a typographic wall of 12 name labels, each stamped on its beat.
+  - Lines whose subject is a tribe should open with the tribe's name (as with "וְיִשָּׂשכָר").
