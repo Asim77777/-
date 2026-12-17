@@ -6,15 +6,16 @@ const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 const FPS = 30;
+const PORTRAIT = process.env.PORTRAIT === '1';  // 1080x1920 for shorts
 (async () => {
   const [mode, theme, out, ...rest] = process.argv.slice(2);
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-web-security', '--allow-file-access-from-files', '--force-color-profile=srgb'] });
-  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
+  const page = await browser.newPage({ viewport: PORTRAIT ? { width: 1080, height: 1920 } : { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
   page.on('pageerror', e => console.error('PAGEERR', e.message));
   page.on('console', m => { if (m.type() === 'error') console.error('CONSOLE', m.text()); });
   const SUNSET = ['bold', 'collage', 'explosive', 'sunset3d', 'minimal', 'fusion12'];
   const page_ = SUNSET.includes(theme) ? 'sunset.html' : theme.startsWith('fusion') ? 'fusion.html' : 'index.html';
-  const url = 'file://' + path.resolve(__dirname, '../engine/' + page_) + '?theme=' + theme;
+  const url = 'file://' + path.resolve(__dirname, '../engine/' + page_) + '?theme=' + theme + (PORTRAIT ? '&portrait=1' : '');
   await page.goto(url);
   await page.evaluate(() => window.engineReady);
   const grab = async (t, q) => {

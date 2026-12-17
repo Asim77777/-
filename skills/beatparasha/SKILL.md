@@ -152,3 +152,16 @@ Read this when a change is requested.
   - In the chorus, a torn sheet between two marquee strips of the 12 names.
   - In the opening, interludes and ending, a typographic wall of 12 name labels, each stamped on its beat.
   - Lines whose subject is a tribe should open with the tribe's name (as with "וְיִשָּׂשכָר").
+
+### Shorts (vertical 1080×1920)
+- `bash scripts/render_short.sh <theme> <start_s> <end_s> <name>`: renders `?portrait=1` (env `PORTRAIT=1` in render.js), with engine time equal to song time so everything stays on the beat. It cuts the audio with `-ss`, and fades in and out to the palette's blue.
+- Portrait mode, currently in `fusion12` only:
+  - the half-panel goes top or bottom, with the giant name in the other half (`verse12v`);
+  - the title stacks the `cover` words;
+  - the wall is 3×4;
+  - in the chorus, a tall sheet with marquees at 11.5% and 88.5%, and only the current line (the previous one fades out).
+- Choosing a segment:
+  - Start the short at a section's cut (`T.sections[].cut` minus 0.02). The hook comes in under a second and the previous section doesn't show.
+  - End it at the outro (title plus fade), or about 1s after the end of a chorus.
+  - Keep it under 60s.
+  - In Vayechi: "הַמַּלְאָךְ הַגֹּאֵל" ran 191.55→226.4; the opening "שִׁבְטֵי יָהּ" plus Reuven, Shimon and Levi plus the chorus ran 5.0→56.3.
