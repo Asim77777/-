@@ -1,18 +1,29 @@
-"""python grade.py <frames dir> <out dir> : temporal clean-up, 2x upscale, light rays, bloom, colour, grain"""
+"""python grade.py <frames dir> <out dir> : temporal clean-up, 2x upscale, motion blur, light rays, bloom, colour, grain"""
 import sys,os,glob,cv2,numpy as np
 from concurrent.futures import ProcessPoolExecutor
 SRC,OUT=sys.argv[1:3];fs=sorted(glob.glob(SRC+'/f*.png'))
 rd=lambda f:cv2.imread(f).astype(np.float32)/255
 def idx(f):return int(os.path.basename(f)[1:5])
 def sm(a,b,x):x=np.clip((x-a)/(b-a),0,1);return x*x*(3-2*x)
+def shutter(I,V,C,X,Y):
+    # 180-degree shutter: V = pixels per frame, C = how far each vector can be trusted; gaps are filled from their surroundings
+    N=np.zeros_like(V);w=np.zeros_like(C)
+    for s,k in((3,1.),(25,.02),(120,.0004)):
+        N+=k*cv2.GaussianBlur(V*C[...,None],(0,0),s);w+=k*cv2.GaussianBlur(C,(0,0),s)
+    V=N/(w[...,None]+1e-9);n=int(np.clip(np.hypot(V[...,0],V[...,1]).max()*.5,1,48))
+    if n<2:return I
+    A=np.zeros_like(I);V=V.astype(np.float32)
+    for q in((np.arange(n)+.5)/n*.5-.25).tolist():A+=cv2.remap(I,X+V[...,0]*q,Y+V[...,1]*q,cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)
+    return A/n
 def one(i):
     cv2.setNumThreads(1);f=fs[i];I=rd(f);h,w=I.shape[:2];g=lambda a:cv2.cvtColor((a*255).astype(np.uint8),cv2.COLOR_BGR2GRAY);acc=I.copy();W=np.ones((h,w,1),np.float32)
-    X,Y=np.meshgrid(np.arange(w,dtype=np.float32),np.arange(h,dtype=np.float32));D=cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM)
+    X,Y=np.meshgrid(np.arange(w,dtype=np.float32),np.arange(h,dtype=np.float32));D=cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM);V=np.zeros((h,w,2),np.float32);C=np.zeros((h,w),np.float32)
     for j in(i-2,i-1,i+1,i+2):
         if 0<=j<len(fs) and abs(idx(fs[j])-idx(f))<=2:
             J=rd(fs[j]);fl=D.calc(g(I),g(J),None);K=cv2.remap(J,X+fl[...,0],Y+fl[...,1],cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE)
             d=cv2.GaussianBlur(np.abs(K-I).max(-1),(0,0),1.6);q=(np.exp(-(d/.028)**2)*(.8 if abs(i-j)==1 else .5))[...,None];acc+=K*q;W+=q
-    I=np.clip(acc/W,0,1);t=idx(f)/24
+            if abs(i-j)==1:c=np.exp(-(d/.06)**2)+1e-6;V+=fl*(j-i)*c[...,None];C+=c
+    I=np.clip(shutter(np.clip(acc/W,0,1),V/(C[...,None]+1e-9),np.minimum(C,1),X,Y),0,1);t=idx(f)/24
     B=cv2.resize(I,(w*2,h*2),interpolation=cv2.INTER_LANCZOS4);B=np.clip(B+.55*(B-cv2.GaussianBlur(B,(0,0),1.5)),0,1);H_,W_=B.shape[:2];s=W_/1080
     # light shafts and bloom from the brightest, warmest areas (the sun)
     L=cv2.resize(I,(135*2,240*2),interpolation=cv2.INTER_AREA);br=L.min(-1);m=sm(.80,.97,br)[...,None]*L;hh,ww=br.shape;v=sm(.93,.99,br);
